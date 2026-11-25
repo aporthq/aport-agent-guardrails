@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Close completed hook output promptly by isolating the audit watchdog's stdio; successful audit writes no longer wait for its three-second sleep. Audit deadlines and fail-closed filesystem protections are unchanged.
 - Restore fast pre-push formatting compliance for the integrity, secrets-bootstrap and PyPI publication regression tests.
+- Isolate every Codex provider-cache Git operation from inherited hook variables so drift checks cannot change the caller's remote, HEAD, index, working tree or history depth.
 
 ## [1.0.37] - 2026-11-09
 
