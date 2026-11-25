@@ -2,7 +2,7 @@
 # Execute the workflow's actual verification function against inert registry responses.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-python3 - "$ROOT" <<'PY'
+python3 - "$ROOT" << 'PY'
 import os
 from pathlib import Path
 import re

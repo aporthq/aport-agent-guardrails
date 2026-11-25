@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gate repository execution on immutable Git-history integrity checks, including deleted and renamed configuration paths.
 - Isolate secrets-scanner downloads from checkout files and verify their pinned archive checksums before execution.
 
+### Fixed
+
+- Close completed hook output promptly by isolating the audit watchdog's stdio; successful audit writes no longer wait for its three-second sleep. Audit deadlines and fail-closed filesystem protections are unchanged.
+- Restore fast pre-push formatting compliance for the integrity, secrets-bootstrap and PyPI publication regression tests.
+
 ## [1.0.37] - 2026-11-09
 
 ### Added
