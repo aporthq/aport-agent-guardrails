@@ -4,6 +4,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$REPO_ROOT/scripts/lib/isolated-git.sh"
 PROVIDER_REPO="${APORT_CODEX_PROVIDER_REPO:-https://github.com/openai/codex.git}"
 PROVIDER_REF="${APORT_CODEX_PROVIDER_REF:-main}"
 SOURCE_DIR="${APORT_CODEX_PROVIDER_SOURCE_DIR:-}"
@@ -28,31 +29,19 @@ cache_component() {
     printf '%s-%s' "${safe:-value}" "$checksum"
 }
 
-provider_git() {
-    (
-        # Git hooks inherit repository-local settings that override -C. Keep
-        # provider operations out of the caller's repository, index and refs.
-        local variable
-        for variable in ${!GIT_@}; do
-            unset "$variable"
-        done
-        command git "$@"
-    )
-}
-
 ensure_provider_remote() {
     local source_dir="$1"
     local expected_repo="$2"
     local current_repo
 
-    current_repo="$(provider_git -C "$source_dir" remote get-url origin 2> /dev/null || true)"
+    current_repo="$(aport_isolated_git -C "$source_dir" remote get-url origin 2> /dev/null || true)"
     if [ -z "$current_repo" ]; then
-        provider_git -C "$source_dir" remote add origin "$expected_repo" >&2
+        aport_isolated_git -C "$source_dir" remote add origin "$expected_repo" >&2
         return 0
     fi
 
     if [ "$current_repo" != "$expected_repo" ]; then
-        provider_git -C "$source_dir" remote set-url origin "$expected_repo" >&2
+        aport_isolated_git -C "$source_dir" remote set-url origin "$expected_repo" >&2
     fi
 }
 
@@ -72,17 +61,17 @@ if [ -z "$SOURCE_DIR" ]; then
         SOURCE_DIR="$PROVIDER_CACHE_DIR"
         if [ -d "$SOURCE_DIR/.git" ]; then
             ensure_provider_remote "$SOURCE_DIR" "$PROVIDER_REPO"
-            provider_git -C "$SOURCE_DIR" fetch --depth 1 origin "$PROVIDER_REF" >&2
-            provider_git -C "$SOURCE_DIR" checkout --quiet FETCH_HEAD >&2
+            aport_isolated_git -C "$SOURCE_DIR" fetch --depth 1 origin "$PROVIDER_REF" >&2
+            aport_isolated_git -C "$SOURCE_DIR" checkout --quiet FETCH_HEAD >&2
         else
             mkdir -p "$(dirname "$SOURCE_DIR")"
-            provider_git clone --depth 1 --branch "$PROVIDER_REF" "$PROVIDER_REPO" "$SOURCE_DIR" >&2
+            aport_isolated_git clone --depth 1 --branch "$PROVIDER_REF" "$PROVIDER_REPO" "$SOURCE_DIR" >&2
         fi
     else
         TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/aport-codex-provider.XXXXXX")"
         CLEANUP_TMP=1
         SOURCE_DIR="$TMP_ROOT/codex"
-        provider_git clone --depth 1 --branch "$PROVIDER_REF" "$PROVIDER_REPO" "$SOURCE_DIR" >&2
+        aport_isolated_git clone --depth 1 --branch "$PROVIDER_REF" "$PROVIDER_REPO" "$SOURCE_DIR" >&2
     fi
 fi
 
