@@ -2,7 +2,7 @@
   "record_schema": "aport-release-verification/v1",
   "candidate_version": "1.0.38",
   "prepared_from": {
-    "source_revision": "c9df27cf834e0ac295e99e75c15509d47906fdf9",
+    "source_revision": "501c398d52d61fe75926e2049b07e59cbc10f8b4",
     "base_branch": "staging",
     "submodules": {
       "external/aport-policies": "9d150a07f7b0ff6e24a78547219608279c79a973",
@@ -58,7 +58,7 @@
         "package": "@aporthq/aport-agent-guardrails",
         "version": "1.0.38",
         "filename": "aporthq-aport-agent-guardrails-1.0.38.tgz",
-        "sha256": "8fabd2a1279df5d607e4e3f81b78208e90d7ee49dbed3092da8bd190a0512b8e",
+        "sha256": "81f2df87440e2b6b56b6922590247685084c5595dcdf4530b9fb1961a95969a8",
         "total_entries": 315,
         "reporter_file_count": 20,
         "reporter_bytes_match_source": true
@@ -123,7 +123,7 @@
         "package": "aport-agent-guardrails",
         "version": "1.0.38",
         "filename": "aport_agent_guardrails-1.0.38-py3-none-any.whl",
-        "sha256": "c52a36adc42d9dbfed1e7d0d25cb7c83d14916fbf59e92072068e511c924179e",
+        "sha256": "295d004636ce0a145ce8bd931895473835e6b3bfc1aa1017c5cbb5ae69a97988",
         "total_entries": 165,
         "reporter_file_count": 10,
         "reporter_bytes_match_source": true
@@ -132,7 +132,7 @@
         "package": "aport-agent-guardrails-langchain",
         "version": "1.0.38",
         "filename": "aport_agent_guardrails_langchain-1.0.38-py3-none-any.whl",
-        "sha256": "2a63bc4b8edfe397d43d8bb0103224319ebf19e622edbd63fa3c7a1715e23a16",
+        "sha256": "9ba44d077cfe19aa4f1a46aefce689542025e59400361257f82db8f8e021f596",
         "total_entries": 8,
         "reporter_file_count": 0,
         "reporter_bytes_match_source": true
@@ -141,7 +141,7 @@
         "package": "aport-agent-guardrails-crewai",
         "version": "1.0.38",
         "filename": "aport_agent_guardrails_crewai-1.0.38-py3-none-any.whl",
-        "sha256": "25274d26cd97a7a840e4f0db6079432bf534c5b32444d615132e00593d0c073c",
+        "sha256": "576edf962ffc5685e28422b63f321e3a0367ba760068065681642905df074321",
         "total_entries": 9,
         "reporter_file_count": 0,
         "reporter_bytes_match_source": true
