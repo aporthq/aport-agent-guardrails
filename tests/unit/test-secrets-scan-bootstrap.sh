@@ -3,7 +3,7 @@
 # extraction and scanner execution are inert; SHA-256 verification is real.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-python3 - "$ROOT" <<'PY'
+python3 - "$ROOT" << 'PY'
 import hashlib
 import json
 import os

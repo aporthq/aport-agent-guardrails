@@ -558,13 +558,14 @@ aport_hook_run_audit_writer_with_timeout() {
 
     aport_hook_run_audit_python_writer "$audit_ref" "$audit_line" 2> /dev/null &
     writer_pid=$!
+    # A cancelled watchdog's sleep must not retain the completed hook's pipes.
     (
         "$sleep_bin" 3
         if kill "$writer_pid" 2> /dev/null; then
             "$sleep_bin" 1
             kill -KILL "$writer_pid" 2> /dev/null || true
         fi
-    ) &
+    ) < /dev/null > /dev/null 2>&1 &
     watcher_pid=$!
 
     wait "$writer_pid"
