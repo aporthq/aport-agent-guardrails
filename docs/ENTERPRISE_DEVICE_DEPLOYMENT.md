@@ -227,3 +227,11 @@ Bundled enterprise scripts set `APORT_PACKAGE_VERSION` to the reviewed release, 
 ## More Detail
 
 The source scripts and implementation notes are in [`enterprise-scripts/README.md`](../enterprise-scripts/README.md).
+
+## Reviewed enforcement mode
+
+The shared enterprise core preserves `APORT_ENFORCEMENT_MODE=warn` or `observe` through deployment, missing-hook repair and recurring compliance checks. Use `enforce` for an explicitly reviewed promotion. If no setting is supplied, the saved enterprise mode is reused; a first install or legacy state without the field defaults to `enforce`. The `enforce` script name means compliance with the configured mode, not automatic promotion.
+
+An incomplete installation retains a pending marker and the prior managed mode. The next compliance run reruns the existing installer to reconcile native and shared configuration before reporting success. This is recovery on retry, not an immediate rollback of partial installer effects. Existing unreadable or malformed state and symlinked managed paths stop before enrollment or installation; inspect and repair the configured files before retrying.
+
+This preservation applies to newly built release artifacts containing the change. Pin and verify that artifact before using a report-only rollout. See [enterprise configuration and precedence](../enterprise-scripts/README.md#preserve-the-reviewed-rollout-mode) for canonical values, compatibility aliases and failure behavior.
