@@ -91,6 +91,14 @@ Browser and desktop automation are not web fetches. Codex `browser`/`browse` URL
 
 `request_user_input_sync` is not in the documented or locally observed Codex CLI tool surface. If a Codex build starts emitting it, add the exact captured payload to `tests/fixtures/harness-tool-surface.json` before mapping it; until then it fails closed as `oap.unknown_tool`.
 
+The exact provider names `environment_info`, `list_agent_models`,
+`message_user.request_user_input` and `permissions.request_permissions` also use
+the bookkeeping route. They read selected environment metadata or the cached
+model catalog, prompt the operator, or request a host-mediated permission grant.
+Allowing a permission prompt does not grant APort authority: later protected
+commands still run through their policy checks. Other names in these namespaces
+remain unknown until reviewed; no namespace wildcard is allowed.
+
 `scripts/check-codex-provider-tool-surface.sh` clones `openai/codex` (or reads `APORT_CODEX_PROVIDER_SOURCE_DIR`) and extracts provider tool names from the upstream Codex source. CI and pre-push run that gate and fail if any extracted provider tool reaches `oap.unknown_tool`; the checked-in harness fixture is coverage data, not the source of truth for Codex's tool surface.
 
 An unmapped tool name is denied with `oap.unknown_tool`. Codex adds tools faster than this table changes, but a name nobody has mapped is a name nobody has decided the capability for, and the payload cannot decide it: a `url` field on a payment tool is not a web fetch, and a `command` field on a database tool is not a shell call. Add the name to the table instead of relying on a guess.

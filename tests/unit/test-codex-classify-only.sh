@@ -58,4 +58,6 @@ for tool in multi_env_copy_file skills.installations; do
     done
 done
 
+node --test "$REPO_ROOT/tests/unit/test-codex-provider-control-tools.cjs"
+
 echo "PASS: Codex classify-only mode checks mapping without policy evaluation"
