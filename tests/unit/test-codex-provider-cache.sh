@@ -4,10 +4,12 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$REPO_ROOT/scripts/lib/isolated-git.sh"
 TEST_DIR="${APORT_TEST_DIR:-$(mktemp -d)}"
 FAKE_BIN="$TEST_DIR/fake-bin"
 LOG_FILE="$TEST_DIR/provider-cache.log"
 REAL_NODE="$(command -v node)"
+REAL_GIT="$(command -v git)"
 
 fail() {
     echo "FAIL: $*" >&2
@@ -20,6 +22,10 @@ mkdir -p "$FAKE_BIN"
 cat > "$FAKE_BIN/git" << 'EOF'
 #!/bin/bash
 set -euo pipefail
+
+if [ -n "${APORT_FAKE_REAL_GIT:-}" ]; then
+    exec "$APORT_FAKE_REAL_GIT" "$@"
+fi
 
 log() {
     printf '%s\n' "$*" >> "$APORT_FAKE_GIT_LOG"
@@ -138,4 +144,61 @@ PATH="$FAKE_BIN:$PATH" \
 grep -q "^set-url $explicit_cache https://example.com/new.git$" "$LOG_FILE" \
     || fail "explicit provider cache did not update a stale origin remote"
 
+init_fixture_repo() {
+    local directory="$1"
+    aport_isolated_git init -q -b main "$directory"
+    aport_isolated_git -C "$directory" config user.name "Provider cache test"
+    aport_isolated_git -C "$directory" config user.email "fixture@example.com"
+    printf 'fixture %s\n' "${directory##*/}" > "$directory/README.md"
+}
+
+caller="$TEST_DIR/caller"
+provider="$TEST_DIR/provider"
+real_cache="$TEST_DIR/real-cache"
+init_fixture_repo "$caller"
+aport_isolated_git -C "$caller" add README.md
+aport_isolated_git -C "$caller" -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -qm fixture
+aport_isolated_git -C "$caller" remote add origin https://example.com/caller.git
+init_fixture_repo "$provider"
+mkdir -p "$provider/codex-rs/core/src/tools"
+printf '// provider fixture\n' > "$provider/codex-rs/core/src/tools/spec_plan.rs"
+aport_isolated_git -C "$provider" add .
+aport_isolated_git -C "$provider" -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -qm fixture
+
+run_real_cache_check() {
+    PATH="$FAKE_BIN:$PATH" \
+        APORT_FAKE_REAL_GIT="$REAL_GIT" \
+        APORT_CODEX_PROVIDER_CACHE_DIR="$real_cache" \
+        APORT_CODEX_PROVIDER_REPO="$provider" \
+        APORT_CODEX_PROVIDER_REF=main \
+        APORT_CODEX_PROVIDER_TOOL_TIMEOUT=5 \
+        bash "$REPO_ROOT/scripts/check-codex-provider-tool-surface.sh" > "$TEST_DIR/real.out" 2> "$TEST_DIR/real.err"
+}
+
+run_real_cache_check
+caller_head="$(aport_isolated_git -C "$caller" rev-parse HEAD)"
+caller_config="$(cat "$caller/.git/config")"
+caller_index="$(cksum "$caller/.git/index")"
+caller_tree="$(cat "$caller/README.md")"
+# These repository-local variables are inherited by real Git hooks. -C alone
+# does not override them, so the warm-cache path must clear them for every Git call.
+GIT_DIR="$caller/.git" \
+    GIT_COMMON_DIR="$caller/.git" \
+    GIT_WORK_TREE="$caller" \
+    GIT_INDEX_FILE="$caller/.git/index" \
+    run_real_cache_check || fail "HOOK_GIT_ENV_ISOLATED: provider refresh failed with hook Git variables"
+[ "$(cat "$caller/.git/config")" = "$caller_config" ] \
+    || fail "HOOK_GIT_ENV_ISOLATED: provider refresh changed the caller's remote/config"
+[ "$(aport_isolated_git -C "$caller" rev-parse HEAD)" = "$caller_head" ] \
+    || fail "HOOK_GIT_ENV_ISOLATED: provider refresh changed the caller's HEAD"
+[ "$(cksum "$caller/.git/index")" = "$caller_index" ] \
+    || fail "HOOK_GIT_ENV_ISOLATED: provider refresh changed the caller's index"
+[ "$(cat "$caller/README.md")" = "$caller_tree" ] \
+    || fail "HOOK_GIT_ENV_ISOLATED: provider refresh changed the caller's worktree"
+[ "$(aport_isolated_git -C "$caller" rev-parse --is-shallow-repository)" = false ] \
+    || fail "HOOK_GIT_ENV_ISOLATED: provider refresh made the caller shallow"
+[ "$(aport_isolated_git -C "$real_cache" rev-parse HEAD)" = "$(aport_isolated_git -C "$provider" rev-parse HEAD)" ] \
+    || fail "HOOK_GIT_ENV_ISOLATED: provider cache was not refreshed"
+
 echo "PASS: Codex provider cache is keyed by repo and corrects stale remotes"
+echo "PASS: real Git hook environment cannot change the caller repository during provider refresh"

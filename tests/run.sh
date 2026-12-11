@@ -6,6 +6,7 @@
 set -e
 
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$TESTS_DIR/../scripts/lib/isolated-git.sh"
 FAILED=0
 RUN=0
 RUN_ROOT="${APORT_TEST_RUN_ROOT:-$(mktemp -d 2> /dev/null || echo "$TESTS_DIR/output/run-home")}"
@@ -20,7 +21,7 @@ run_one() {
     safe_name="${safe_name//\//_}"
     local test_home="$RUN_ROOT/home-$safe_name"
     mkdir -p "$test_home"
-    if HOME="$test_home" APORT_TEST_ISOLATED=1 bash "$path"; then
+    if HOME="$test_home" APORT_TEST_ISOLATED=1 aport_with_isolated_git_env bash "$path"; then
         echo "  OK $name"
     else
         echo "  FAIL $name"
@@ -60,7 +61,7 @@ if [[ -f "$TESTS_DIR/frameworks/openclaw/setup.test.mjs" ]]; then
     RUN=$((RUN + 1))
     node_home="$RUN_ROOT/home-frameworks_openclaw_setup.test.mjs"
     mkdir -p "$node_home"
-    if HOME="$node_home" APORT_TEST_ISOLATED=1 node "$TESTS_DIR/frameworks/openclaw/setup.test.mjs" 2> /dev/null; then
+    if HOME="$node_home" APORT_TEST_ISOLATED=1 aport_with_isolated_git_env node "$TESTS_DIR/frameworks/openclaw/setup.test.mjs" 2> /dev/null; then
         echo "  OK setup.test.mjs"
     else
         echo "  FAIL setup.test.mjs"
