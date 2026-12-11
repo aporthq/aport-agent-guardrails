@@ -3,6 +3,9 @@
 
 set -e
 
+# Isolate the management-mode cases from the invoking developer shell.
+unset APORT_ENFORCEMENT_MODE APORT_ENFORCEMENT APORT_GUARDRAIL_ENFORCEMENT
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENTERPRISE_DIR="$SCRIPT_DIR/enterprise-scripts"
 LIB="$ENTERPRISE_DIR/aport-device-lib.sh"
@@ -91,8 +94,10 @@ set -e
 {
     printf 'APORT_AGENT_ID=%s\n' "${APORT_AGENT_ID:-}"
     printf 'APORT_API_KEY=%s\n' "${APORT_API_KEY:-}"
+    printf 'APORT_ENFORCEMENT_MODE=%s\n' "${APORT_ENFORCEMENT_MODE:-}"
     printf 'ARGS=%s\n' "$*"
 } >> "$APORT_TEST_NPX_LOG"
+if [ "${APORT_TEST_NPX_FAIL:-}" = 1 ]; then exit 42; fi
 EOF
 
 chmod +x "$FAKE_BIN/curl" "$FAKE_BIN/npx"
@@ -454,6 +459,118 @@ for (const s of m.scripts) {
   if (sha !== s.sha256) throw new Error('sha mismatch ' + s.filename);
 }
 " "$DIST/enterprise-scripts-manifest.json" "$DIST"
+
+# Exercise the actual public entrypoints and the self-contained release bundle.
+# HTTP and npx are isolated fakes; no passport, runtime key or user hook is live.
+mode_case_count=0
+mode_fail() {
+    echo "FAIL: $*" >&2
+    exit 1
+}
+run_mode_script() {
+    PATH="$FAKE_BIN:$PATH" \
+        APORT_SKIP_USER_SWITCH=1 \
+        APORT_TARGET_USER="testuser" \
+        APORT_TARGET_HOME="$MODE_HOME" \
+        APORT_STATE_DIR="$MODE_STATE" \
+        APORT_DEVICE_ID="mode-device" \
+        APORT_API_KEY="apk_enrollment_test" \
+        APORT_TEMPLATE_ID="ap_template_test" \
+        APORT_FRAMEWORK="claude-code" \
+        DISABLE_DEVICE_INFO=1 \
+        bash "$1"
+}
+assert_mode() {
+    grep -Fxq "APORT_ENFORCEMENT_MODE=\"$1\"" "$MODE_STATE/state.env" || mode_fail "enterprise state must preserve reviewed $1 mode"
+    grep -Fxq "APORT_ENFORCEMENT_MODE='$1'" "$MODE_HOME/.claude/aport/guardrail-mode.env" || mode_fail "runtime configuration must preserve reviewed $1 mode"
+    grep -Fxq "APORT_ENFORCEMENT='$1'" "$MODE_HOME/.claude/aport/guardrail-mode.env" || mode_fail "compatibility runtime field must match $1 mode"
+}
+assert_installer_mode() {
+    grep -q "ARGS=.*--enforcement=$1 --non-interactive" "$APORT_TEST_NPX_LOG" || mode_fail "real npx invocation must receive explicit --enforcement=$1"
+    grep -Fxq "APORT_ENFORCEMENT_MODE=$1" "$APORT_TEST_NPX_LOG" || mode_fail "installer environment must carry reviewed $1 mode"
+}
+healthy_mode_hook() {
+    mkdir -p "$MODE_HOME/.claude"
+    printf '{"hooks":{"PreToolUse":[{"hooks":[{"command":"%s"}]}]}}\n' "$HEALTHY_HOOK" > "$MODE_HOME/.claude/settings.json"
+}
+for entry in thin bundled; do
+    if [ "$entry" = thin ]; then
+        MODE_DEPLOY="$SCRIPT"
+        MODE_ENFORCE="$ENFORCE_SCRIPT"
+    else
+        MODE_DEPLOY="$DIST/aport-device-deploy.bundled.sh"
+        MODE_ENFORCE="$DIST/aport-device-enforce.bundled.sh"
+    fi
+    for mode in enforce warn observe; do
+        MODE_HOME="$TMP_DIR/mode-$entry-$mode-home"
+        MODE_STATE="$TMP_DIR/mode-$entry-$mode-state"
+        mkdir -p "$MODE_HOME"
+        : > "$APORT_TEST_NPX_LOG"
+        APORT_ENFORCEMENT_MODE="$mode" run_mode_script "$MODE_DEPLOY"
+        assert_mode "$mode"
+        assert_installer_mode "$mode"
+        # Repeated deployment also preserves state instead of falling back.
+        : > "$APORT_TEST_NPX_LOG"
+        : > "$APORT_TEST_CURL_LOG"
+        run_mode_script "$MODE_DEPLOY"
+        assert_mode "$mode"
+        assert_installer_mode "$mode"
+        [ ! -s "$APORT_TEST_CURL_LOG" ] || mode_fail "repeat deployment must reuse existing enrollment"
+        # Missing hook repair must inherit persisted mode without an env setting.
+        : > "$APORT_TEST_NPX_LOG"
+        : > "$APORT_TEST_CURL_LOG"
+        run_mode_script "$MODE_ENFORCE"
+        assert_mode "$mode"
+        assert_installer_mode "$mode"
+        [ ! -s "$APORT_TEST_CURL_LOG" ] || mode_fail "mode-preserving repair must reuse existing enrollment"
+        # A healthy scheduled compliance check must not promote or reinstall.
+        healthy_mode_hook
+        : > "$APORT_TEST_NPX_LOG"
+        run_mode_script "$MODE_ENFORCE"
+        assert_mode "$mode"
+        [ ! -s "$APORT_TEST_NPX_LOG" ] || mode_fail "healthy compliance should not invoke npx"
+        # A failed explicit change retains the previous managed mode and key.
+        if [ "$mode" != enforce ]; then
+            if APORT_TEST_NPX_FAIL=1 APORT_ENFORCEMENT_MODE=enforce run_mode_script "$MODE_ENFORCE" > "$LOG_DIR/failed-promotion-$entry-$mode.out" 2>&1; then mode_fail "failed framework setup must not report successful promotion"; fi
+            assert_mode "$mode"
+            [ ! -s "$APORT_TEST_CURL_LOG" ] || mode_fail "failed promotion must not reissue credentials"
+        fi
+        # Explicit reviewed promotion persists for later unattended checks.
+        APORT_ENFORCEMENT_MODE=enforce run_mode_script "$MODE_ENFORCE"
+        if [ "$mode" != enforce ]; then
+            assert_installer_mode enforce
+            [ ! -s "$APORT_TEST_CURL_LOG" ] || mode_fail "reviewed mode change must not reissue credentials"
+        fi
+        : > "$APORT_TEST_NPX_LOG"
+        run_mode_script "$MODE_ENFORCE"
+        [ ! -s "$APORT_TEST_NPX_LOG" ] || mode_fail "unchanged mode should not reinstall after promotion"
+        assert_mode enforce
+        mode_case_count=$((mode_case_count + 1))
+    done
+    # Existing pre-field state retains the historical enforce default.
+    node -e 'const fs=require("fs"),p=process.argv[1]; fs.writeFileSync(p,fs.readFileSync(p,"utf8").split("\n").filter(l=>!l.startsWith("APORT_ENFORCEMENT_MODE=")).join("\n"))' "$MODE_STATE/state.env"
+    run_mode_script "$MODE_ENFORCE"
+    assert_mode enforce
+    # Existing runtime aliases follow the established environment precedence.
+    APORT_ENFORCEMENT=warn run_mode_script "$MODE_ENFORCE"
+    assert_mode warn
+    APORT_ENFORCEMENT_MODE=observe APORT_ENFORCEMENT=enforce run_mode_script "$MODE_ENFORCE"
+    assert_mode observe
+    # Invalid managed state cannot be silently normalized into another mode.
+    node -e 'const fs=require("fs"),p=process.argv[1]; fs.appendFileSync(p,"APORT_ENFORCEMENT_MODE=\"invalid\"\n")' "$MODE_STATE/state.env"
+    : > "$APORT_TEST_CURL_LOG"
+    : > "$APORT_TEST_NPX_LOG"
+    before_mode=$(shasum -a 256 "$MODE_HOME/.claude/aport/guardrail-mode.env")
+    if run_mode_script "$MODE_ENFORCE" > "$LOG_DIR/mode-invalid-state-$entry.out" 2>&1; then mode_fail "invalid persisted mode must fail"; fi
+    [ "$before_mode" = "$(shasum -a 256 "$MODE_HOME/.claude/aport/guardrail-mode.env")" ] || mode_fail "invalid mode must not change runtime configuration"
+    [ ! -s "$APORT_TEST_CURL_LOG" ] && [ ! -s "$APORT_TEST_NPX_LOG" ] || mode_fail "invalid mode must fail before API calls or npx"
+    MODE_STATE="$TMP_DIR/mode-invalid-new-$entry"
+    if APORT_ENFORCEMENT_MODE=invalid run_mode_script "$MODE_DEPLOY" > "$LOG_DIR/mode-invalid-new-$entry.out" 2>&1; then mode_fail "invalid requested mode must fail"; fi
+    [ ! -e "$MODE_STATE" ] || mode_fail "invalid requested mode must fail before creating state"
+    [ ! -s "$APORT_TEST_CURL_LOG" ] && [ ! -s "$APORT_TEST_NPX_LOG" ] || mode_fail "invalid requested mode must fail before API calls or npx"
+    mode_case_count=$((mode_case_count + 3))
+done
+printf 'Verified %s enterprise mode lifecycle scenarios across thin and bundled entrypoints.\n' "$mode_case_count"
 
 echo
 echo "✅ Enterprise device script tests passed!"

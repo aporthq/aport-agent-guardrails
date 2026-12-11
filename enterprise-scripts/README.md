@@ -28,7 +28,7 @@ On **Windows**, run the `.ps1` scripts in PowerShell (or set the same environmen
    - Derives a stable `tenant_ref` from device ID + user + framework + template.
    - Calls `GET /api/check-instance` to avoid duplicate passport instances.
    - Creates an instance and mints a read-scoped setup key when needed.
-   - Runs `npx @aporthq/aport-agent-guardrails <framework> <agent_id> --mode=api`.
+   - Runs `npx @aporthq/aport-agent-guardrails <framework> <agent_id> --mode=api --enforcement=<reviewed-mode>`.
    - Writes `guardrail-mode.env` under the framework config directory (e.g. `~/.claude/aport/`).
 
 Enrollment API keys are **not** stored for hook runtime; only the minted setup key is persisted.
@@ -57,12 +57,23 @@ The setup-key API **always** creates `scopes: ["read"]` and does not accept cust
 | `APORT_API_KEY` | Deploy/enforce | Org enrollment key with **`issue`** scope (`apk_…`); not the runtime setup key |
 | `APORT_TEMPLATE_ID` | Deploy/enforce | Template passport ID (`ap_…` / `apt_…`); script creates per-device **instances** (`agt_inst_…` / `ap_…`) |
 | `APORT_FRAMEWORK` | All | e.g. `claude-code`, `cursor` |
+| `APORT_ENFORCEMENT_MODE` | No | `enforce`, `warn`, or `observe`; unset preserves the saved enterprise mode, or defaults to `enforce` for a first install/legacy state |
 | `APORT_TARGET_USER` | No | Account that runs the agent (auto-detected if unset) |
 | `APORT_TARGET_HOME` | No | Profile/home path (auto-detected if unset) |
 | `APORT_DEVICE_ID` | No | Stable device ID (serial / machine-id / hostname) |
 | `APORT_STATE_DIR` | No | Where install state is stored (OS default if unset) |
 | `DISABLE_DEVICE_INFO` | No | Set to `1` to skip device metadata on create |
 | `APORT_SKIP_USER_SWITCH` | No | Set to `1` when the script already runs as the target user |
+
+### Preserve the reviewed rollout mode
+
+Set `APORT_ENFORCEMENT_MODE=warn` for a report-only first install. The shared core passes `--enforcement=warn` to the existing installer, records the mode in enterprise state, and writes both runtime compatibility fields. Scheduled `enforce` scripts check compliance with that saved mode; their command name does not promote a report-only installation. Missing-hook repair and repeated deployment preserve the saved selection when the setting is absent.
+
+To change the managed mode, explicitly set `APORT_ENFORCEMENT_MODE` for the next deploy or compliance run. The existing framework installer applies that explicit change to its native configuration as well as the shared runtime file, reusing the saved passport and runtime key. That selection persists after successful setup for later unattended runs. If setup fails during a mode change, the prior managed mode and cached enrollment remain available; inspect the target before retrying an uncertain operation. Configuration precedence is `APORT_ENFORCEMENT_MODE`, then existing environment aliases `APORT_ENFORCEMENT` and `APORT_GUARDRAIL_ENFORCEMENT`, then saved enterprise state, then the historical `enforce` default. The enterprise entrypoint accepts the canonical values `enforce`, `warn`, and `observe`; invalid requested or persisted modes stop before enrollment calls, installer execution or runtime changes. Use `warn`, not the standalone CLI alias `report-only`, in this managed configuration.
+
+Mode behavior remains owned by the runtime: report-only does not make missing dependencies or unsupported tool mappings safe. The enterprise mode is desired configuration, not a signed installation receipt or proof that a protected action was enforced. Existing state without a mode retains the previous `enforce` default; upgrade and explicitly review `warn` before a first report-only deployment.
+
+This source change requires a new reviewed release bundle. Existing published bundles retain their prior behavior until replaced through the normal release process.
 
 ### Default state directories
 

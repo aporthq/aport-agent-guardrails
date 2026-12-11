@@ -85,6 +85,11 @@ function loadConfig() {
     deviceId: env('APORT_DEVICE_ID', ''),
     stateDir: env('APORT_STATE_DIR', ''),
     stateFile: env('APORT_STATE_FILE', ''),
+    // An absent management setting preserves the last reviewed enterprise mode.
+    // These are the existing runtime/installer configuration names, not a new
+    // rollout policy. Canonical values are forwarded to the installer owner.
+    enforcementMode: env('APORT_ENFORCEMENT_MODE') || env('APORT_ENFORCEMENT') ||
+      env('APORT_GUARDRAIL_ENFORCEMENT') || null,
     skipUserSwitch: isTruthy(env('APORT_SKIP_USER_SWITCH', '')),
     disableDeviceInfo: isTruthy(env('DISABLE_DEVICE_INFO', '')),
   };
@@ -408,6 +413,17 @@ function loadState(cfg) {
   }
 }
 
+function resolveEnterpriseEnforcement(cfg, state) {
+  const values = cfg.enforcementMode === null ? [] : [cfg.enforcementMode];
+  if (Object.hasOwn(state, 'APORT_ENFORCEMENT_MODE')) values.push(state.APORT_ENFORCEMENT_MODE);
+  for (const mode of values) {
+    if (!['enforce', 'warn', 'observe'].includes(mode)) {
+      die('APORT_ENFORCEMENT_MODE must be enforce, warn, or observe');
+    }
+  }
+  return cfg.enforcementMode ?? state.APORT_ENFORCEMENT_MODE ?? 'enforce';
+}
+
 function stateDirPermissionHint(cfg) {
   const defaultDir = defaultStateDir(cfg.framework);
   const sudoExample =
@@ -436,16 +452,21 @@ function ensureStateDirWritable(cfg) {
 }
 
 function persistState(cfg, agentId, runtimeCredential, tenantRef) {
+  writeState(cfg, {
+    APORT_AGENT_ID: agentId,
+    APORT_RUNTIME_API_KEY: runtimeCredential,
+    APORT_API_URL: cfg.apiUrl,
+    APORT_TEMPLATE_ID: cfg.templateId,
+    APORT_FRAMEWORK: cfg.framework,
+    APORT_PLATFORM_ID: cfg.platformId,
+    APORT_TENANT_REF: tenantRef,
+    APORT_ENFORCEMENT_MODE: cfg.enforcementMode,
+  });
+}
+
+function writeState(cfg, state) {
   ensureStateDirWritable(cfg);
-  const body = [
-    `APORT_AGENT_ID=${JSON.stringify(agentId)}`,
-    `APORT_RUNTIME_API_KEY=${JSON.stringify(runtimeCredential)}`,
-    `APORT_API_URL=${JSON.stringify(cfg.apiUrl)}`,
-    `APORT_TEMPLATE_ID=${JSON.stringify(cfg.templateId)}`,
-    `APORT_FRAMEWORK=${JSON.stringify(cfg.framework)}`,
-    `APORT_PLATFORM_ID=${JSON.stringify(cfg.platformId)}`,
-    `APORT_TENANT_REF=${JSON.stringify(tenantRef)}`,
-  ].join('\n');
+  const body = Object.entries(state).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join('\n');
   fs.writeFileSync(cfg.stateFile, `${body}\n`, { mode: 0o600 });
 }
 
@@ -570,6 +591,7 @@ function npxInstall(cfg, user, home, agentId, runtimeCredential) {
     agentId,
     '--mode=api',
     `--api-url=${cfg.apiUrl}`,
+    `--enforcement=${cfg.enforcementMode}`,
     '--non-interactive',
   ];
   const envVars = {
@@ -580,6 +602,8 @@ function npxInstall(cfg, user, home, agentId, runtimeCredential) {
     APORT_API_KEY: runtimeCredential,
     APORT_AGENT_ID: agentId,
     APORT_API_URL: cfg.apiUrl,
+    APORT_ENFORCEMENT_MODE: cfg.enforcementMode,
+    APORT_ENFORCEMENT: cfg.enforcementMode,
   };
 
   if (!cfg.skipUserSwitch && isRoot() && !isWin()) {
@@ -605,6 +629,8 @@ function writeRuntimeConfig(cfg, user, home, agentId, runtimeCredential) {
     `APORT_API_URL=${shellQuote(cfg.apiUrl)}`,
     `APORT_AGENT_ID=${shellQuote(agentId)}`,
     `APORT_API_KEY=${shellQuote(runtimeCredential)}`,
+    `APORT_ENFORCEMENT_MODE=${shellQuote(cfg.enforcementMode)}`,
+    `APORT_ENFORCEMENT=${shellQuote(cfg.enforcementMode)}`,
   ].join('\n');
   fs.writeFileSync(modeFile, `${content}\n`, { mode: 0o600 });
 
@@ -685,6 +711,8 @@ function cursorHookPresent(hooksPath) {
 }
 
 function installAction(cfg) {
+  const state = loadState(cfg);
+  cfg.enforcementMode = resolveEnterpriseEnforcement(cfg, state);
   requireCmd('curl');
   requireCmd('node');
   requireCmd('npx');
@@ -697,7 +725,6 @@ function installAction(cfg) {
   const tenantRef = deriveTenantRef(cfg, user);
   const deviceInfoJson = collectDeviceInfo(cfg, user);
 
-  let state = loadState(cfg);
   let agentId = state.APORT_AGENT_ID || '';
   let runtimeCredential = state.APORT_RUNTIME_API_KEY || '';
 
@@ -719,10 +746,19 @@ function installAction(cfg) {
     runtimeCredential = createRuntimeSetupKey(cfg, agentId);
   }
 
-  persistState(cfg, agentId, runtimeCredential, tenantRef);
+  // Cache enrollment results before invoking an installer that may fail, so a
+  // retry never mints another instance/key. An existing managed mode changes
+  // only after its installer succeeds; a failed promotion must not look applied.
+  const previousEnforcement = state.APORT_AGENT_ID
+    ? state.APORT_ENFORCEMENT_MODE ?? 'enforce'
+    : cfg.enforcementMode;
+  persistState({ ...cfg, enforcementMode: previousEnforcement }, agentId, runtimeCredential, tenantRef);
   npxInstall(cfg, user, home, agentId, runtimeCredential);
   writeRuntimeConfig(cfg, user, home, agentId, runtimeCredential);
-  log(`Install complete for ${cfg.framework} (${agentId})`);
+  if (previousEnforcement !== cfg.enforcementMode) {
+    persistState(cfg, agentId, runtimeCredential, tenantRef);
+  }
+  log(`Install complete for ${cfg.framework} (${agentId}); configured mode=${cfg.enforcementMode}`);
 }
 
 function enforceAction(cfg) {
@@ -732,19 +768,28 @@ function enforceAction(cfg) {
   if (!home) die(`Could not resolve home directory for ${user}`);
 
   const state = fs.existsSync(cfg.stateFile) ? loadState(cfg) : {};
+  cfg.enforcementMode = resolveEnterpriseEnforcement(cfg, state);
+  // Framework-specific installers own native mode settings as well as the
+  // shared env file. Explicit mode changes must update both through that owner.
+  const modeChanged = cfg.enforcementMode !== (state.APORT_ENFORCEMENT_MODE ?? 'enforce');
   const needsInstall =
     !state.APORT_AGENT_ID ||
     !state.APORT_RUNTIME_API_KEY ||
-    !hookPresent(home, cfg.framework);
+    !hookPresent(home, cfg.framework) ||
+    modeChanged;
 
   if (needsInstall) {
     if (!fs.existsSync(cfg.stateFile)) log('State file missing');
     else if (!hookPresent(home, cfg.framework)) log('Framework guardrail configuration missing');
+    else if (modeChanged) log(`Applying reviewed enforcement mode: ${cfg.enforcementMode}`);
     return installAction(cfg);
   }
 
   writeRuntimeConfig(cfg, user, home, state.APORT_AGENT_ID, state.APORT_RUNTIME_API_KEY);
-  log(`Enforcement check passed for ${cfg.framework} (${state.APORT_AGENT_ID})`);
+  if (state.APORT_ENFORCEMENT_MODE !== cfg.enforcementMode) {
+    writeState(cfg, { ...state, APORT_ENFORCEMENT_MODE: cfg.enforcementMode });
+  }
+  log(`Configuration check passed for ${cfg.framework} (${state.APORT_AGENT_ID}); configured mode=${cfg.enforcementMode}`);
 }
 
 function uninstallAction(cfg) {
