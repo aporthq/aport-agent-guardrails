@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.39] - 2026-12-11
+
+### Fixed
+
+- Preserve the reviewed enterprise enforcement mode through deployment, persisted state, runtime configuration, compliance and repair. Legacy installs retain enforce unless explicitly configured; invalid managed modes are rejected before side effects.
+- Reject redirected or invalid managed state/runtime paths, replace state atomically, and recover partial installations using the existing enrollment and previously reviewed mode.
+- Classify the reviewed Codex environment/model metadata tools and namespaced user/permission prompts through the shared bookkeeping route. Unreviewed neighboring tool names remain denied, and permission prompts do not authorize subsequent protected actions.
+
+### Changed
+
+- Synchronize the CLI, Node libraries and adapters, Python distributions, plugin manifests, lockfiles and reporter metadata at 1.0.39. Publishing remains tied to the normal staging-to-main release flow; n8n is versioned but is not published.
+
 ## [1.0.38] - 2026-11-12
 
 ### Changed

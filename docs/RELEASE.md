@@ -1,6 +1,6 @@
 # Release process and version policy
 
-**Current release:** 1.0.38 (see [CHANGELOG.md](../CHANGELOG.md)).
+**Current release:** 1.0.39 (see [CHANGELOG.md](../CHANGELOG.md)).
 
 We keep **one version number** across all published packages (Node core, Python core, and every framework adapter). That avoids “core is 1.2 but CLI is 0.9” and keeps the story simple for users and support.
 
@@ -136,7 +136,16 @@ authored constants. Credentials, private paths, prompts, commands, and raw tool
 inputs and outputs are rejected, as is fixture evidence labelled as a live run.
 
 The current record is
-[installation-reporting-release-1.0.38.json](reviews/installation-reporting-release-1.0.38.json).
+[installation-reporting-release-1.0.39.json](reviews/installation-reporting-release-1.0.39.json).
+
+**1.0.39 scope.** Rebuild and inspect the synchronized npm, Python and enterprise
+artifacts after the enterprise mode-persistence and reviewed Codex provider-tool
+changes. Record deterministic local reporting fixtures separately from live
+deployment qualification, which remains `not_run` with no inherited waiver.
+Keep the historical 1.0.37 and 1.0.38 records unchanged. Merge release preparation
+into `staging` before merging the staging-to-main release PR. The main version
+change dispatches publishing for all eight npm packages and all three Python
+distributions; n8n remains unpublished.
 
 **1.0.38 scope.** Local artifact inspection and deterministic reporting fixtures
 are recorded for this version. Live deployment compatibility remains `not_run`,

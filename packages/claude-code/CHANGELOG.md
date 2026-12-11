@@ -1,5 +1,13 @@
 # @aporthq/aport-agent-guardrails-claude-code
 
+## 1.0.39
+
+### Patch Changes
+
+- Updated dependencies [39bf92e]
+- Updated dependencies [6eb03d5]
+  - @aporthq/aport-agent-guardrails-core@1.0.39
+
 ## 1.0.38
 
 ### Patch Changes

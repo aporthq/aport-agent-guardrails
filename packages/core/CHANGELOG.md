@@ -1,5 +1,14 @@
 # @aporthq/aport-agent-guardrails-core
 
+## 1.0.39
+
+### Patch Changes
+
+- 39bf92e: Classify the reviewed Codex environment and model metadata tools and the namespaced user/permission prompts. Keep unreviewed neighboring names denied, and continue checking protected actions after a host permission prompt.
+- 6eb03d5: Preserve the reviewed enterprise enforcement mode through install, persisted state, runtime configuration and recurring compliance or repair. Keep legacy installs on enforce unless explicitly configured, and reject invalid managed modes before side effects.
+
+  Reject redirected or invalid existing state/runtime paths before managed operations. Replace state atomically and persist incomplete installation state so partial writes retain the previous record and compliance reconciles native framework mode after a partial installer failure, reusing cached enrollment and the previously reviewed mode.
+
 ## 1.0.38
 
 ### Patch Changes
