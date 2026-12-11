@@ -127,16 +127,18 @@ if [ "$STATE_DIR_FAIL_EXIT" -eq 0 ]; then
     cat "$LOG_DIR/state-dir-fail.out" >&2
     exit 1
 fi
-grep -q 'Cannot write APort state directory' "$LOG_DIR/state-dir-fail.out" || {
+grep -Eq 'Cannot write APort state directory|Unsafe managed path type' "$LOG_DIR/state-dir-fail.out" || {
     echo "FAIL: state directory error should be operator-friendly" >&2
     cat "$LOG_DIR/state-dir-fail.out" >&2
     exit 1
 }
-grep -q 'Do not use "sudo curl ... | bash"' "$LOG_DIR/state-dir-fail.out" || {
-    echo "FAIL: state directory error should explain sudo pipeline behavior" >&2
-    cat "$LOG_DIR/state-dir-fail.out" >&2
-    exit 1
-}
+if grep -q 'Cannot write APort state directory' "$LOG_DIR/state-dir-fail.out"; then
+    grep -q 'Do not use "sudo curl ... | bash"' "$LOG_DIR/state-dir-fail.out" || {
+        echo "FAIL: state directory permission error should explain sudo pipeline behavior" >&2
+        cat "$LOG_DIR/state-dir-fail.out" >&2
+        exit 1
+    }
+fi
 if grep -q '/api/' "$APORT_TEST_CURL_LOG"; then
     echo "FAIL: install should not call the API before state directory is writable" >&2
     cat "$APORT_TEST_CURL_LOG" >&2
@@ -573,4 +575,7 @@ done
 printf 'Verified %s enterprise mode lifecycle scenarios across thin and bundled entrypoints.\n' "$mode_case_count"
 
 echo
+node --test "$SCRIPT_DIR/tests/unit/test-enterprise-device-paths.cjs"
+node --test "$SCRIPT_DIR/tests/unit/test-enterprise-install-recovery.cjs"
+
 echo "✅ Enterprise device script tests passed!"

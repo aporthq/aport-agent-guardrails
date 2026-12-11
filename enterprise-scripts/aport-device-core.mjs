@@ -70,6 +70,94 @@ function env(name, fallback = '') {
   return (process.env[name] ?? fallback).toString();
 }
 
+function managedPath(value) {
+  let target = path.resolve(value);
+  // Match the existing audit writer's narrow macOS root-alias contract. Never
+  // realpath an arbitrary configured path: that would bless a planted link.
+  if (process.platform === 'darwin') {
+    const alias = target.match(/^\/(etc|tmp|var)(?:\/|$)/)?.[1];
+    if (alias && fs.realpathSync(`/${alias}`) === `/private/${alias}`) {
+      target = `/private${target}`;
+    }
+  }
+  return target;
+}
+
+function assertManagedPath(value, kind) {
+  const target = managedPath(value), root = path.parse(target).root;
+  const parts = target.slice(root.length).split(path.sep).filter(Boolean);
+  let current = root;
+  for (let index = 0; index < parts.length; index += 1) {
+    current = path.join(current, parts[index]);
+    let metadata;
+    try { metadata = fs.lstatSync(current); }
+    catch (error) { if (error.code === 'ENOENT') break; throw error; }
+    if (metadata.isSymbolicLink()) die(`Refusing symlinked managed path: ${current}`);
+    const leafFile = index === parts.length - 1 && kind === 'file';
+    if (leafFile ? !metadata.isFile() : !metadata.isDirectory()) {
+      die(`Unsafe managed path type: ${current}`);
+    }
+    if (leafFile && metadata.nlink !== 1) die(`Refusing hard linked managed file: ${current}`);
+  }
+  return target;
+}
+
+function preflightManagedPaths(cfg, home) {
+  assertManagedPath(cfg.stateDir, 'directory');
+  assertManagedPath(cfg.stateFile, 'file');
+  assertManagedPath(home, 'directory');
+  assertManagedPath(path.join(frameworkConfigDir(home, cfg.framework), 'aport'), 'directory');
+  assertManagedPath(path.join(frameworkConfigDir(home, cfg.framework), 'aport', 'guardrail-mode.env'), 'file');
+}
+
+function writePrivateManagedFile(value, content) {
+  const target = assertManagedPath(value, 'file');
+  // Do not truncate until the opened descriptor, current entry and ancestors
+  // have all been checked. Keep writes on that descriptor, not a reopened path.
+  const descriptor = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT |
+    (fs.constants.O_NOFOLLOW || 0), 0o600);
+  try {
+    const opened = fs.fstatSync(descriptor);
+    assertManagedPath(target, 'file');
+    const current = fs.lstatSync(target);
+    if (!opened.isFile() || opened.nlink !== 1 || current.dev !== opened.dev || current.ino !== opened.ino) {
+      die(`Unsafe managed file changed before write: ${target}`);
+    }
+    fs.fchmodSync(descriptor, 0o600);
+    fs.ftruncateSync(descriptor, 0);
+    fs.writeFileSync(descriptor, content);
+  } finally {
+    fs.closeSync(descriptor);
+  }
+}
+
+function replacePrivateManagedState(value, content) {
+  const target = assertManagedPath(value, 'file');
+  const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${crypto.randomBytes(12).toString('hex')}.tmp`);
+  let descriptor;
+  try {
+    descriptor = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT |
+      fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW || 0), 0o600);
+    fs.writeFileSync(descriptor, content);
+    fs.fsyncSync(descriptor);
+    assertManagedPath(temporary, 'file');
+    assertManagedPath(target, 'file');
+    const opened = fs.fstatSync(descriptor), current = fs.lstatSync(temporary);
+    if (!opened.isFile() || opened.nlink !== 1 || current.dev !== opened.dev || current.ino !== opened.ino) {
+      throw new Error('Temporary managed state changed before replacement');
+    }
+    fs.closeSync(descriptor);
+    descriptor = undefined;
+    // A failed/partial write must leave the previous complete mode and pending
+    // marker intact. Same-directory replacement avoids a valid-looking prefix
+    // being mistaken for legacy state on the next compliance pass.
+    fs.renameSync(temporary, target);
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+    try { fs.unlinkSync(temporary); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+}
+
 function loadConfig() {
   const framework = env('APORT_FRAMEWORK', 'claude-code').toLowerCase();
   const cfg = {
@@ -104,6 +192,8 @@ function loadConfig() {
   if (!cfg.stateFile) {
     cfg.stateFile = path.join(cfg.stateDir, 'state.env');
   }
+  cfg.stateDir = managedPath(cfg.stateDir);
+  cfg.stateFile = managedPath(cfg.stateFile);
 
   return cfg;
 }
@@ -394,22 +484,45 @@ function frameworkConfigDir(home, framework) {
 function parseState(content) {
   const out = {};
   for (const line of content.split('\n')) {
+    if (!line.trim() || line.startsWith('#')) continue;
     const m = line.match(/^([A-Z_]+)=(.*)$/);
-    if (!m) continue;
+    if (!m || Object.hasOwn(out, m[1])) throw new Error('invalid_state');
     try {
       out[m[1]] = JSON.parse(m[2]);
     } catch {
-      out[m[1]] = m[2].replace(/^'|'$/g, '');
+      // Legacy state allowed unquoted and single-quoted string assignments.
+      // A truncated quoted/JSON value must never become a fresh enrollment.
+      if (m[2].startsWith("'") && m[2].endsWith("'")) out[m[1]] = m[2].slice(1, -1);
+      else if (m[2] && !/^["'\[{]/.test(m[2])) out[m[1]] = m[2];
+      else throw new Error('invalid_state');
     }
+    if (typeof out[m[1]] !== 'string' || /[\r\n\0]/.test(out[m[1]])) throw new Error('invalid_state');
   }
+  if (!isSafeAportPassportId(out.APORT_AGENT_ID || '') ||
+      (Object.hasOwn(out, 'APORT_RUNTIME_API_KEY') && !out.APORT_RUNTIME_API_KEY) ||
+      (Object.hasOwn(out, 'APORT_INSTALLATION_PENDING') && out.APORT_INSTALLATION_PENDING !== '1')) throw new Error('invalid_state');
   return out;
 }
 
 function loadState(cfg) {
+  assertManagedPath(cfg.stateDir, 'directory');
+  assertManagedPath(cfg.stateFile, 'file');
+  let descriptor;
   try {
-    return parseState(fs.readFileSync(cfg.stateFile, 'utf8'));
-  } catch {
-    return {};
+    descriptor = fs.openSync(cfg.stateFile, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    const opened = fs.fstatSync(descriptor);
+    assertManagedPath(cfg.stateFile, 'file');
+    const current = fs.lstatSync(cfg.stateFile);
+    if (!opened.isFile() || opened.nlink !== 1 || opened.size > 65536 ||
+        current.dev !== opened.dev || current.ino !== opened.ino) throw new Error('invalid_state');
+    const raw = fs.readFileSync(descriptor, 'utf8');
+    if (Buffer.byteLength(raw) > 65536) throw new Error('invalid_state');
+    return parseState(raw);
+  } catch (error) {
+    if (error.code === 'ENOENT' && descriptor === undefined) return {};
+    die(`Cannot read valid APort state (${error.code || 'invalid_state'}). Inspect the existing state file before retrying; no enrollment or mode change was started.`);
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
   }
 }
 
@@ -444,14 +557,17 @@ function stateDirPermissionHint(cfg) {
 
 function ensureStateDirWritable(cfg) {
   try {
+    assertManagedPath(cfg.stateDir, 'directory');
+    assertManagedPath(cfg.stateFile, 'file');
     fs.mkdirSync(cfg.stateDir, { recursive: true, mode: 0o700 });
+    assertManagedPath(cfg.stateDir, 'directory');
     fs.accessSync(cfg.stateDir, fs.constants.W_OK);
   } catch (error) {
     die(`Cannot write APort state directory ${cfg.stateDir}: ${error.message}. ${stateDirPermissionHint(cfg)}`);
   }
 }
 
-function persistState(cfg, agentId, runtimeCredential, tenantRef) {
+function persistState(cfg, agentId, runtimeCredential, tenantRef, installationPending = false) {
   writeState(cfg, {
     APORT_AGENT_ID: agentId,
     APORT_RUNTIME_API_KEY: runtimeCredential,
@@ -461,13 +577,14 @@ function persistState(cfg, agentId, runtimeCredential, tenantRef) {
     APORT_PLATFORM_ID: cfg.platformId,
     APORT_TENANT_REF: tenantRef,
     APORT_ENFORCEMENT_MODE: cfg.enforcementMode,
+    ...(installationPending ? { APORT_INSTALLATION_PENDING: '1' } : {}),
   });
 }
 
 function writeState(cfg, state) {
   ensureStateDirWritable(cfg);
   const body = Object.entries(state).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join('\n');
-  fs.writeFileSync(cfg.stateFile, `${body}\n`, { mode: 0o600 });
+  replacePrivateManagedState(cfg.stateFile, `${body}\n`);
 }
 
 function findExistingInstance(cfg, tenantRef) {
@@ -621,8 +738,10 @@ function npxInstall(cfg, user, home, agentId, runtimeCredential) {
 
 function writeRuntimeConfig(cfg, user, home, agentId, runtimeCredential) {
   const configDir = frameworkConfigDir(home, cfg.framework);
-  const aportDir = path.join(configDir, 'aport');
+  const aportDir = assertManagedPath(path.join(configDir, 'aport'), 'directory');
+  assertManagedPath(path.join(aportDir, 'guardrail-mode.env'), 'file');
   fs.mkdirSync(aportDir, { recursive: true });
+  assertManagedPath(aportDir, 'directory');
   const modeFile = path.join(aportDir, 'guardrail-mode.env');
   const content = [
     `APORT_GUARDRAIL_MODE=${shellQuote('api')}`,
@@ -632,7 +751,7 @@ function writeRuntimeConfig(cfg, user, home, agentId, runtimeCredential) {
     `APORT_ENFORCEMENT_MODE=${shellQuote(cfg.enforcementMode)}`,
     `APORT_ENFORCEMENT=${shellQuote(cfg.enforcementMode)}`,
   ].join('\n');
-  fs.writeFileSync(modeFile, `${content}\n`, { mode: 0o600 });
+  writePrivateManagedFile(modeFile, `${content}\n`);
 
   if (isRoot() && !isWin()) {
     spawnSync('chown', ['-R', user, aportDir], { stdio: 'ignore' });
@@ -720,6 +839,7 @@ function installAction(cfg) {
   const user = targetUser(cfg);
   const home = homeForUser(cfg, user);
   if (!home) die(`Could not resolve home directory for ${user}`);
+  preflightManagedPaths(cfg, home);
   ensureStateDirWritable(cfg);
 
   const tenantRef = deriveTenantRef(cfg, user);
@@ -746,18 +866,19 @@ function installAction(cfg) {
     runtimeCredential = createRuntimeSetupKey(cfg, agentId);
   }
 
-  // Cache enrollment results before invoking an installer that may fail, so a
-  // retry never mints another instance/key. An existing managed mode changes
+  // Cache enrollment results before invoking an installer that may fail, so
+  // installer retries can reuse the saved instance/key. An existing mode changes
   // only after its installer succeeds; a failed promotion must not look applied.
+  // Native config may change before an installer fails. Keep a pending marker
+  // so compliance retries the installer with the previous mode, rather than
+  // declaring success after rewriting only the shared environment file.
   const previousEnforcement = state.APORT_AGENT_ID
     ? state.APORT_ENFORCEMENT_MODE ?? 'enforce'
     : cfg.enforcementMode;
-  persistState({ ...cfg, enforcementMode: previousEnforcement }, agentId, runtimeCredential, tenantRef);
+  persistState({ ...cfg, enforcementMode: previousEnforcement }, agentId, runtimeCredential, tenantRef, true);
   npxInstall(cfg, user, home, agentId, runtimeCredential);
   writeRuntimeConfig(cfg, user, home, agentId, runtimeCredential);
-  if (previousEnforcement !== cfg.enforcementMode) {
-    persistState(cfg, agentId, runtimeCredential, tenantRef);
-  }
+  persistState(cfg, agentId, runtimeCredential, tenantRef);
   log(`Install complete for ${cfg.framework} (${agentId}); configured mode=${cfg.enforcementMode}`);
 }
 
@@ -766,8 +887,9 @@ function enforceAction(cfg) {
   const user = targetUser(cfg);
   const home = homeForUser(cfg, user);
   if (!home) die(`Could not resolve home directory for ${user}`);
+  preflightManagedPaths(cfg, home);
 
-  const state = fs.existsSync(cfg.stateFile) ? loadState(cfg) : {};
+  const state = loadState(cfg);
   cfg.enforcementMode = resolveEnterpriseEnforcement(cfg, state);
   // Framework-specific installers own native mode settings as well as the
   // shared env file. Explicit mode changes must update both through that owner.
@@ -776,10 +898,12 @@ function enforceAction(cfg) {
     !state.APORT_AGENT_ID ||
     !state.APORT_RUNTIME_API_KEY ||
     !hookPresent(home, cfg.framework) ||
+    state.APORT_INSTALLATION_PENDING === '1' ||
     modeChanged;
 
   if (needsInstall) {
     if (!fs.existsSync(cfg.stateFile)) log('State file missing');
+    else if (state.APORT_INSTALLATION_PENDING === '1') log(`Retrying incomplete installation with reviewed mode: ${cfg.enforcementMode}`);
     else if (!hookPresent(home, cfg.framework)) log('Framework guardrail configuration missing');
     else if (modeChanged) log(`Applying reviewed enforcement mode: ${cfg.enforcementMode}`);
     return installAction(cfg);
@@ -799,6 +923,7 @@ function uninstallAction(cfg) {
   const user = targetUser(cfg);
   const home = homeForUser(cfg, user);
   if (!home) die(`Could not resolve home directory for ${user}`);
+  preflightManagedPaths(cfg, home);
 
   const args = ['--yes', cfg.npxPackage, 'reset', cfg.framework, '--yes'];
   const envVars = { ...process.env, HOME: home, APORT_NONINTERACTIVE: '1', CI: '1' };
