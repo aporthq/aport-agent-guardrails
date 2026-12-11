@@ -615,20 +615,10 @@ jobs:
           \`\`\`
 
           ### Enterprise device scripts (macOS, Linux, Windows)
-          Generic IT install — same version as npm \`v$VERSION\`. Requires Node.js 18+, npm/npx, curl.
-          - \`aport-device-deploy.bundled.sh\` / \`.bundled.ps1\` — initial install
-          - \`aport-device-enforce.bundled.sh\` / \`.bundled.ps1\` — verify and repair
-          - \`aport-device-uninstall.bundled.sh\` / \`.bundled.ps1\` — removal
-          - \`aport-device-core.mjs\` — shared cross-platform core
-          - \`enterprise-scripts-manifest.json\` — SHA-256 checksums
-
-          Auditable install (download, verify hash, run):
-          \`\`\`bash
-          curl -fsSL https://api.aport.io/enterprise/scripts/deploy?version=$VERSION -o /tmp/aport-deploy.sh
-          # Compare sha256 with GET https://api.aport.io/enterprise/scripts?version=$VERSION
-          bash /tmp/aport-deploy.sh   # macOS / Linux
-          \`\`\`
-          Windows: \`powershell -File aport-device-deploy.bundled.ps1\` with \`APORT_API_KEY\` / \`APORT_TEMPLATE_ID\` set.
+          Managed enrollment and repair are unavailable pending released Agent Passport contracts.
+          Local cleanup is available with the reviewed reset helper and reports remote state as unresolved.
+          Before administrator execution, download the exact reviewed release and verify its signed manifest,
+          SHA-256, provenance and SBOM. The bundled checksum manifest alone does not qualify a managed rollout.
 
           See [README](https://github.com/aporthq/aport-agent-guardrails#readme) and [enterprise-scripts/README.md](https://github.com/aporthq/aport-agent-guardrails/tree/main/enterprise-scripts) for usage."
         if: success()

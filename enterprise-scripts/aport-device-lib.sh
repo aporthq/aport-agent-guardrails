@@ -15,6 +15,5 @@ aport_device_invoke() {
         printf '[aport-device] ERROR: missing %s\n' "$core" >&2
         exit 1
     }
-    export APORT_DEVICE_COMMAND="$command"
     exec node "$core" "$command"
 }

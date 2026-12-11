@@ -29,11 +29,9 @@ bundle_entry() {
     local out="$3"
     {
         header_through_config "$entry"
-        printf '# APORT_PACKAGE_VERSION=%s (pinned to this release)\n' "$VERSION"
-        printf 'export APORT_PACKAGE_VERSION=%s\n' "$VERSION"
-        printf 'export APORT_DEVICE_COMMAND=%s\n' "$command"
+        printf 'if [ ! -f "${BASH_SOURCE[0]:-}" ]; then exit 1; fi\n'
         printf '# Bundled from aport-agent-guardrails v%s — do not edit below.\n' "$VERSION"
-        printf 'exec node - %s <<'"'"'APORT_DEVICE_CORE'"'"'\n' "$command"
+        printf 'exec node --input-type=module - %s <<'"'"'APORT_DEVICE_CORE'"'"'\n' "$command"
         cat "$CORE"
         printf '\nAPORT_DEVICE_CORE\n'
     } > "$out"
@@ -47,8 +45,7 @@ bundle_ps1_entry() {
     local out="$3"
     {
         header_before_ps1_core "$entry"
-        printf '$env:APORT_PACKAGE_VERSION = "%s"\n' "$VERSION"
-        printf '$env:APORT_DEVICE_COMMAND = "%s"\n' "$command"
+        printf '$AportDeviceCommand = "%s"\n' "$command"
         printf '# Bundled from aport-agent-guardrails v%s - do not edit below.\n' "$VERSION"
         printf '$AportDeviceCore = @'"'"'\n'
         cat "$CORE"
@@ -57,7 +54,7 @@ bundle_ps1_entry() {
 $CoreFile = Join-Path ([System.IO.Path]::GetTempPath()) ("aport-device-core-" + [Guid]::NewGuid().ToString("N") + ".mjs")
 try {
     Set-Content -LiteralPath $CoreFile -Value $AportDeviceCore -Encoding UTF8
-    & node $CoreFile $env:APORT_DEVICE_COMMAND
+    & node $CoreFile $AportDeviceCommand
     exit $LASTEXITCODE
 }
 finally {

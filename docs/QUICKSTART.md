@@ -159,13 +159,9 @@ audit log for the recorded report-only decision.
 
 ## 4. Enterprise device rollout
 
-For IT-managed fleets, use the bundled deploy/enforce/uninstall scripts:
-
-```bash
-curl -fsSL "https://api.aport.io/enterprise/scripts/deploy" | sudo -E bash
-```
-
-Docs: [ENTERPRISE_DEVICE_DEPLOYMENT.md](ENTERPRISE_DEVICE_DEPLOYMENT.md)
+Managed enrollment and repair are unavailable pending released Agent Passport
+contracts. See the [enterprise script guide](../enterprise-scripts/README.md)
+for release evidence requirements and local cleanup.
 
 ## Manual OpenClaw local walkthrough
 
