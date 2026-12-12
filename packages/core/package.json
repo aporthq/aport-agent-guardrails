@@ -1,11 +1,11 @@
 {
   "name": "@aporthq/aport-agent-guardrails-core",
-  "version": "1.0.36",
+  "version": "1.0.39",
   "description": "Core evaluator, passport, and config for APort agent guardrails (shared across frameworks)",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc && cp src/core/tool-pack-mapping.json src/core/default-passport-paths.json dist/core/",
+    "build": "tsc && cp src/core/tool-pack-mapping.json src/core/default-passport-paths.json dist/core/ && node ../../scripts/build-installation-reporter.cjs",
     "clean": "rm -rf dist",
     "test": "jest"
   },

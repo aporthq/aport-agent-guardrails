@@ -25,6 +25,15 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+          persist-credentials: true # Required by the authenticated main/tag fetch below.
+      - name: Identify checked-out integrity target
+        id: integrity-revision
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check Git integrity before repository execution
+        uses: aporthq/policy-verify-action/integrity@d1ccc3aa355c449018ee1adef5a59b3b79c92fb2
+        with:
+          head: ${{ steps.integrity-revision.outputs.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -77,6 +86,9 @@ jobs:
             fi
           fi
 
+      - name: Preserve verified test bootstrap for recovery
+        run: cp scripts/install-test-prerequisites.sh "$RUNNER_TEMP/aport-test-prerequisites.sh"
+
       - name: Checkout existing release tag for recovery
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -95,11 +107,29 @@ jobs:
           git checkout --detach "$TAG"
           git submodule update --init --recursive
 
+      - name: Identify recovered release integrity target
+        id: recovered-integrity-revision
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check recovered release before repository execution
+        uses: aporthq/policy-verify-action/integrity@d1ccc3aa355c449018ee1adef5a59b3b79c92fb2
+        with:
+          head: ${{ steps.recovered-integrity-revision.outputs.sha }}
+
       - name: Install dependencies
         run: npm ci
 
       - name: Verify npm dependency signatures
         run: npm audit signatures
+
+      - name: Setup Python
+        # Pinned to the v5.6.0 release commit. Bump the SHA and the comment together.
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Install test prerequisites
+        run: bash "$RUNNER_TEMP/aport-test-prerequisites.sh" "$GITHUB_WORKSPACE"
 
       - name: Verify version matches release version
         run: |
@@ -133,6 +163,15 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+          persist-credentials: true # Preserve authenticated fetch and tag publication.
+      - name: Identify checked-out integrity target
+        id: integrity-revision
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check Git integrity before repository execution
+        uses: aporthq/policy-verify-action/integrity@d1ccc3aa355c449018ee1adef5a59b3b79c92fb2
+        with:
+          head: ${{ steps.integrity-revision.outputs.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -172,6 +211,15 @@ jobs:
           echo "Recovering existing ${TAG} at ${TAG_SHA}; ensuring artifacts from tagged source."
           git checkout --detach "$TAG"
           git submodule update --init --recursive
+
+      - name: Identify recovered release integrity target
+        id: recovered-integrity-revision
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check recovered release before repository execution
+        uses: aporthq/policy-verify-action/integrity@d1ccc3aa355c449018ee1adef5a59b3b79c92fb2
+        with:
+          head: ${{ steps.recovered-integrity-revision.outputs.sha }}
 
       - name: Verify version matches release version
         run: |
@@ -237,6 +285,15 @@ jobs:
           ref: ${{ needs.ensure-release-tag.outputs.release_ref }}
           fetch-depth: 0
           submodules: recursive
+          persist-credentials: false
+      - name: Identify checked-out integrity target
+        id: integrity-revision
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check Git integrity before repository execution
+        uses: aporthq/policy-verify-action/integrity@d1ccc3aa355c449018ee1adef5a59b3b79c92fb2
+        with:
+          head: ${{ steps.integrity-revision.outputs.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -391,6 +448,15 @@ jobs:
           ref: ${{ needs.ensure-release-tag.outputs.release_ref }}
           fetch-depth: 0
           submodules: recursive
+          persist-credentials: false
+      - name: Identify checked-out integrity target
+        id: integrity-revision
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check Git integrity before repository execution
+        uses: aporthq/policy-verify-action/integrity@d1ccc3aa355c449018ee1adef5a59b3b79c92fb2
+        with:
+          head: ${{ steps.integrity-revision.outputs.sha }}
 
       - name: Set version from tag
         id: version
@@ -443,7 +509,7 @@ jobs:
           verify_py() {
             local pkg
             for pkg in aport-agent-guardrails aport-agent-guardrails-langchain aport-agent-guardrails-crewai; do
-              PKG="$pkg" VERSION="$VERSION" python -c "import json, os, urllib.request as u, sys; v=os.environ['VERSION']; p=os.environ['PKG']; d=json.loads(u.urlopen('https://pypi.org/pypi/'+p+'/json').read().decode()); sys.exit(0 if v in d.get('releases',{}) else 1)"
+              PKG="$pkg" VERSION="$VERSION" python -c "import json, os, urllib.request as u, sys; v=os.environ['VERSION']; p=os.environ['PKG']; d=json.loads(u.urlopen('https://pypi.org/pypi/'+p+'/json').read().decode()); sys.exit(0 if v in d.get('releases',{}) else 1)" || return $?
             done
           }
 
@@ -475,6 +541,15 @@ jobs:
         with:
           ref: ${{ needs.ensure-release-tag.outputs.release_ref }}
           fetch-depth: 0
+          persist-credentials: false
+      - name: Identify checked-out integrity target
+        id: integrity-revision
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check Git integrity before repository execution
+        uses: aporthq/policy-verify-action/integrity@d1ccc3aa355c449018ee1adef5a59b3b79c92fb2
+        with:
+          head: ${{ steps.integrity-revision.outputs.sha }}
 
       - name: Resolve version
         id: version

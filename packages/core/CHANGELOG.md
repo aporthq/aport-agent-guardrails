@@ -1,5 +1,38 @@
 # @aporthq/aport-agent-guardrails-core
 
+## 1.0.39
+
+### Patch Changes
+
+- 39bf92e: Classify the reviewed Codex environment and model metadata tools and the namespaced user/permission prompts. Keep unreviewed neighboring names denied, and continue checking protected actions after a host permission prompt.
+- 6eb03d5: Preserve the reviewed enterprise enforcement mode through install, persisted state, runtime configuration and recurring compliance or repair. Keep legacy installs on enforce unless explicitly configured, and reject invalid managed modes before side effects.
+
+  Reject redirected or invalid existing state/runtime paths before managed operations. Replace state atomically and persist incomplete installation state so partial writes retain the previous record and compliance reconciles native framework mode after a partial installer failure, reusing cached enrollment and the previously reviewed mode.
+
+## 1.0.38
+
+### Patch Changes
+
+- Refresh the bundled Open Agent Passport schema and policy packs with authorization-scope configuration, data-age context and export row-count fields. Gate repository execution on immutable Git-history integrity checks and isolate checksum-verified secrets-scanner bootstraps from checkout contents. These CI checks do not certify every dependency or binary.
+
+## 1.0.37
+
+### Patch Changes
+
+- Complete optional installation reporting with a protected bounded disk spool,
+  detached delivery, shared shell/Node/Python/OpenClaw integration, declared coverage,
+  and receipts after committed mode, rotation and removal changes. Preserve
+  `not_reported` unless a correlated host completion callback supplies evidence.
+
+  The lockstep patch candidate is 1.0.37 (from 1.0.36). Sandbox qualification remains
+  required; publishing follows the normal post-merge release process.
+
+- Provision Node and Python prerequisites before `make test` in CI, run the full
+  test job for staging and main, and stop unenrolled hosted Python evaluators from
+  launching the Node reporter on every decision, remember and post call. One shared
+  Python presence check now gates optional reporting; binding and schema validation
+  stay in the shared Node runtime.
+
 ## 1.0.36
 
 ### Patch Changes

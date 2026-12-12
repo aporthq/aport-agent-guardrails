@@ -37,4 +37,12 @@ Docs, skills and installer output must state these the same way; change them onl
 
 ### Regression Coverage
 
+- The reviewed Codex provider controls `environment_info`, `list_agent_models`,
+  `message_user.request_user_input`, and `permissions.request_permissions` share
+  the existing bookkeeping route. Environment/model reads do not execute work;
+  permission prompts still require a host grant and do not authorize subsequent
+  protected actions. Keep these exact names, never namespace wildcards. The
+  full hook regressions in `test-codex-provider-control-tools.cjs` are invoked by
+  the collected `test-codex-classify-only.sh` suite.
+
 - Every security or correctness review finding must add a focused regression test that exercises the real harness payload path when practical. Prefer shared tests for shared adapter/evaluator behavior so Codex, Gemini CLI, Goose, Claude Code, and Cursor inherit the same guarantee.

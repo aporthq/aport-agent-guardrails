@@ -27,6 +27,7 @@ set -euo pipefail
 #   Variable             Default
 #   -------------------  --------------------------------------------------------
 #   APORT_API_URL        https://api.aport.io
+#   APORT_ENFORCEMENT_MODE  enforce | warn | observe; unset preserves saved mode
 #   APORT_TARGET_USER    interactive user on the device (OS-specific detection)
 #   APORT_TARGET_HOME    user profile / home directory
 #   APORT_DEVICE_ID      stable device identifier (OS-specific if unset)
@@ -41,6 +42,7 @@ set -euo pipefail
 export APORT_API_KEY="${APORT_API_KEY:-}"
 export APORT_TEMPLATE_ID="${APORT_TEMPLATE_ID:-}"
 export APORT_FRAMEWORK="${APORT_FRAMEWORK:-claude-code}"
+export APORT_ENFORCEMENT_MODE="${APORT_ENFORCEMENT_MODE:-}"
 export APORT_API_URL="${APORT_API_URL:-https://api.aport.io}"
 export APORT_TARGET_USER="${APORT_TARGET_USER:-}"
 export APORT_TARGET_HOME="${APORT_TARGET_HOME:-}"
