@@ -1,5 +1,11 @@
 # Changelog - APort OpenClaw Plugin
 
+## 1.0.39
+
+### Patch Changes
+
+- Keep the OpenClaw plugin and bundled shared reporting runtime in lockstep with the 1.0.39 CLI, libraries and Python distributions. Existing enforcement and reporting opt-in behavior are unchanged.
+
 ## 1.0.38
 
 ## 1.0.37
