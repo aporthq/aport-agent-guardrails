@@ -1,5 +1,7 @@
 # APort Agent Guardrail - Codex CLI
 
+See [Repository action limits](../operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 **Status:** Shipped beta command-hook harness. APort installs a Codex
 `PreToolUse` hook for supported tool calls, stores secrets/state outside the
 repository, and reuses the same hosted/local verifier path as the released

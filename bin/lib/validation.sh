@@ -399,7 +399,8 @@ normalize_api_context() {
     case "$policy_id" in
         system.command.execute*)
             printf '%s' "$context_json" | jq -c '
-              if (.shell | type) == "string" then
+              del(.repository_call_id, .repository_cwd)
+              | if (.shell | type) == "string" then
                 (.shell |= (split("/") | last))
                 | if (.shell | IN("bash", "sh", "zsh", "fish", "powershell", "cmd")) then . else del(.shell) end
               else del(.shell) end
@@ -437,4 +438,32 @@ normalize_api_context() {
             printf '%s' "$context_json"
             ;;
     esac
+}
+
+# Shared shell-to-repository adapter for the local and hosted evaluators.
+aport_repository_command_context() {
+    local context="$1"
+    local first_word lib_dir
+    first_word="$(printf '%s' "$context" | jq -r '
+        (.command // .cmd // (if (.args | type) == "array" then .args[0] else null end) // "")
+        | if type == "string" then [scan("[^[:space:]]+")][0] // "" else "" end
+    ')" || return 1
+    case "$first_word" in
+        gh | */gh | *\'* | *\"* | *\\*) ;;
+        *)
+            printf '{}'
+            return 0
+            ;;
+    esac
+    lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    printf '%s' "$context" | python3 -I -S "$lib_dir/repository-command.py"
+}
+
+# Call aliases are resolved by the harness. Never derive retry identity from
+# PR prose, credentials, or the raw command.
+aport_repository_operation_key() {
+    local call_id="$1"
+    local action="$2"
+    [ -n "$call_id" ] || return 0
+    printf '%s\n' "${APORT_HOOK_FRAMEWORK:-direct}" "$call_id" "$action" | aport_hash_sha256
 }

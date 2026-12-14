@@ -172,6 +172,7 @@ aport_hook_is_hard_failure_reason() {
             oap.interactive_browser_unsupported | \
             oap.invalid_limit | \
             oap.unsupported_limit | \
+            oap.repository_shell_denied | \
             oap.missing_required_context | \
             oap.invalid_url | \
             oap.domain_mismatch | \
@@ -733,9 +734,9 @@ aport_format_guardrail_notice() {
         fi
     elif [ "$outcome" = "warn" ]; then
         if [ -n "$reason_message" ] && [ "$reason_message" != "$reason_code" ]; then
-            printf 'APort warning: report-only mode allowed a tool call that policy would have denied. Policy: %s. Reason: %s. Detail: %s. %s' "$policy" "$reason_code" "$reason_message" "$warn_refs"
+            printf 'APort warning (observation): report-only mode allowed a tool call that policy would have denied. Policy: %s. Reason: %s. Detail: %s. %s' "$policy" "$reason_code" "$reason_message" "$warn_refs"
         else
-            printf 'APort warning: report-only mode allowed a tool call that policy would have denied. Policy: %s. Reason: %s. %s' "$policy" "$reason_code" "$warn_refs"
+            printf 'APort warning (observation): report-only mode allowed a tool call that policy would have denied. Policy: %s. Reason: %s. %s' "$policy" "$reason_code" "$warn_refs"
         fi
     else
         if [ -n "$reason_message" ] && [ "$reason_message" != "$reason_code" ]; then
@@ -834,9 +835,9 @@ aport_hook_format_user_warning() {
             printf '⚠️  APort Observation: observe mode allowed an action that APort did not authorize.\nPolicy: %s | Reason: %s\n%s' "$policy" "$reason_code" "$warn_refs"
         fi
     elif [ -n "$reason_message" ] && [ "$reason_message" != "$reason_code" ]; then
-        printf '⚠️  APort Warning: report-only mode allowed an action that policy would normally block.\nPolicy: %s | Reason: %s\nDetail: %s\n%s' "$policy" "$reason_code" "$reason_message" "$warn_refs"
+        printf '⚠️  APort Warning (observation): report-only mode allowed an action that policy would normally block.\nPolicy: %s | Reason: %s\nDetail: %s\n%s' "$policy" "$reason_code" "$reason_message" "$warn_refs"
     else
-        printf '⚠️  APort Warning: report-only mode allowed an action that policy would normally block.\nPolicy: %s | Reason: %s\n%s' "$policy" "$reason_code" "$warn_refs"
+        printf '⚠️  APort Warning (observation): report-only mode allowed an action that policy would normally block.\nPolicy: %s | Reason: %s\n%s' "$policy" "$reason_code" "$warn_refs"
     fi
 }
 

@@ -1,5 +1,7 @@
 # Security Model & Trust Boundaries
 
+The agent hooks have a separate pre-action repository policy and mode-specific limits. See [Repository action limits](operations/repository-action-limits.md).
+
 **APort Agent Guardrails** provides deterministic pre-action authorization for AI agents. This document explains what APort protects, how it works, and the security model for both local and hosted modes.
 
 Current enforcement surfaces:

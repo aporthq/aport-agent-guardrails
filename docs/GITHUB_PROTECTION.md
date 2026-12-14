@@ -1,5 +1,7 @@
 # GitHub Protection
 
+The agent hooks have a separate pre-action repository policy and mode-specific limits. See [Repository action limits](operations/repository-action-limits.md).
+
 APort protects GitHub work by verifying repository activity against an OAP passport and recording an OAP decision. The same hosted verifier used by Claude Code, Cursor, OpenClaw, and other agent runtimes evaluates GitHub policy packs and records decisions.
 
 Use this when you want report-only evidence first, then blocking controls for higher-risk repository workflows such as protected-branch updates and automation run by coding agents. Release and package-publish policy checks are supported by the guardrail/verifier mapping, but the current Repository Guard Action is the `code.repository.merge.v1` slice.

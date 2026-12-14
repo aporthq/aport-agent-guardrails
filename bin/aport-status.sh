@@ -18,6 +18,19 @@ echo "🛂 APort Status Dashboard"
 echo "========================="
 echo
 
+# shellcheck source=bin/lib/guardrail-mode.sh
+. "${SCRIPT_DIR}/bin/lib/guardrail-mode.sh"
+# shellcheck source=bin/lib/hook-runtime.sh
+. "${SCRIPT_DIR}/bin/lib/hook-runtime.sh"
+status_config_dir="${APORT_CONFIG_DIR:-${OPENCLAW_CONFIG_DIR:-$(dirname "$PASSPORT_FILE")}}"
+if [ -z "${APORT_CONFIG_DIR:-${OPENCLAW_CONFIG_DIR:-}}" ] && [[ "$status_config_dir" == */aport ]]; then
+    status_config_dir="$(dirname "$status_config_dir")"
+fi
+load_guardrail_mode_for_hooks "$status_config_dir"
+echo "   Configured verifier: ${APORT_GUARDRAIL_MODE:-local}"
+echo "   Enforcement mode: $(aport_hook_enforcement_mode)"
+echo
+
 # Passport info (passport status is source of truth for suspend; no separate kill-switch file)
 if [ ! -f "$PASSPORT_FILE" ]; then
     echo "❌ Passport: NOT FOUND"
@@ -158,7 +171,9 @@ echo "   System commands: ✅ Protected (system.command.execute.v1)"
 echo "   File reads: ✅ Protected (data.file.read.v1)"
 echo "   File writes: ✅ Protected (data.file.write.v1)"
 echo "   Messaging: ✅ Protected (messaging.message.send.v1)"
-echo "   Git operations: ✅ Protected (code.repository.merge.v1)"
+echo "   Repository policy: code.repository.merge.v1 for supported mutations"
+echo "   Local mode denies actions with configured daily quotas or review requirements."
+echo "   Verify hosted compatibility before relying on quota enforcement."
 echo "   MCP tools: ✅ Protected (mcp.tool.execute.v1)"
 echo
 
@@ -244,6 +259,16 @@ if [ -f "$AUDIT_LOG" ] && [ -s "$AUDIT_LOG" ]; then
             detail="$tool_show"
         fi
 
+        if [[ "$line" == *" policy=code.repository.merge.v1 "* || "$line" == *" correlation="* ]]; then
+            policy=$(printf '%s' "$line" | sed -n 's/.* policy=\([^ ]*\) .*/\1/p')
+            verifier=$(printf '%s' "$line" | sed -n 's/.* mode=\([^ ]*\) .*/\1/p')
+            enforcement=$(printf '%s' "$line" | sed -n 's/.* enforcement=\([^ ]*\) .*/\1/p')
+            code=$(printf '%s' "$line" | sed -n 's/.* code=\([^ ]*\).*/\1/p')
+            correlation=$(printf '%s' "$line" | sed -n 's/.* correlation=\([^ ]*\).*/\1/p')
+            detail="$detail | $policy | ${verifier:-unknown}/${enforcement:-unknown} | ${code:-unknown}"
+            [ -n "$correlation" ] && detail="$detail | $correlation"
+        fi
+
         if [ "$allow" = "true" ]; then
             printf "   ✅ %s | %s\n" "$short_time" "$detail"
         else
@@ -268,7 +293,7 @@ if [ -f "$AUDIT_LOG" ] && [ -s "$AUDIT_LOG" ]; then
     denied=$(echo "$denied" | tr -d '[:space:]')
     denied=${denied:-0}
 
-    echo "   Total actions: $total_actions"
+    echo "   Total policy evaluations: $total_actions"
     echo "   Allowed: $allowed"
     echo "   Denied: $denied"
 

@@ -1,5 +1,7 @@
 # APort Agent Guardrail — Cursor
 
+See [Repository action limits](../operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 > **Update (v1.0.13):** The claim that the cursor hook works for Claude Code is incorrect.
 > The cursor hook outputs `permission: allow/deny` — Claude Code expects `hookSpecificOutput.permissionDecision`.
 > A dedicated Claude Code integration is now available:

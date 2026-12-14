@@ -61,6 +61,7 @@ run_fast_checks() {
     run_cmd "shfmt" bash -lc "find bin enterprise-scripts scripts tests -name '*.sh' -type f -print0 | xargs -0 shfmt -d"
     run_cmd "Codex provider tool surface drift" bash scripts/check-codex-provider-tool-surface.sh
     run_cmd "Evaluator API timeout parsing" node tests/unit/test-evaluator-api-timeout.cjs
+    run_cmd "Repository action limits" bash tests/unit/test-repository-action-limits.sh
 }
 
 ensure_crewai_venv() {

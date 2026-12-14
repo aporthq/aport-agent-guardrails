@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Route explicit `gh pr create` calls through shell and repository policy checks. Local verification denies repository actions with applicable daily quotas or required-review settings and preserves the saved limits. Hosted quota accounting requires a qualified verifier.
+
 ## [1.0.39] - 2026-12-11
 
 ### Fixed
