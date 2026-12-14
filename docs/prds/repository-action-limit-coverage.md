@@ -1,5 +1,5 @@
 ---
-status: draft
+status: ready
 harness: codex
 sources:
   - AGENTS.md
@@ -9,6 +9,7 @@ sources:
   - bin/lib/tool-mapping.sh
   - bin/lib/command-hook-adapter.sh
   - packages/core/src/core/tool-pack-mapping.json
+aport_decision: b62d5827-192f-4ade-81fc-003ed70fa491
 ---
 
 # Enforce or reject configured repository limits in agent hooks
@@ -52,12 +53,14 @@ hosted validator and are owned by its `hosted-shell-command-boundaries` PRD.
 - Given explicit metadata or bounded local Git inspection, when resolving action/repository/branch, then `--repo`, `-R`, `--base`, cwd and supported forms select the actual target. Use no shell evaluation or network mutation for inference. Missing/conflicting/ambiguous mutation context denies under configured restrictions.
 - Given quoted prose or indirect shell execution, when classifying it, then literals remain data while substitutions, chains and unsupported aliases/wrappers/scripts retain their constraints. No blanket `gh`, `curl` or MCP grant; document what the enforcement boundary can and cannot count.
 - Given hosted mode, when a repository action is checked, then minimal typed evidence and stable per-operation idempotency reach the existing API. Retries preserve keys; distinct actions differ. Both applicable policies must pass; API/policy failure cannot fall back to local allow.
-- Given local mode and a daily/stateful limit it cannot enforce reliably, when an applicable repository action is requested, then a stable unsupported-limit denial explains hosted setup. No silent omission or per-device imitation of fleet-wide quotas. Audit PR/merge/push and all supported evaluators.
+- Given local mode and a daily/stateful or evidence-dependent limit it cannot enforce reliably, when an applicable repository action is requested, then a stable unsupported-limit denial explains hosted setup. Audit `max_prs_per_day`, `max_merges_per_day`, `daily_repo_pushes`, `require_review`/`requires_review`, PR/merge/push and every supported evaluator. No silent omission or per-device imitation of fleet-wide quotas.
 - Given legacy/root/namespaced limits and installed presets, when updating, then zero values and saved restrictions are preserved. Explain existing presets' local-mode quota consequence in setup/status/docs and require explicit operator choice before widening; ordinary non-repository tools retain intended behavior.
 - Given explicit warn/report-only mode, when outcomes are displayed, then they are labelled observation. Ambiguity, malformed evidence and unsupported enforcement required by AGENTS.md remain hard failures; mandatory audit/crash/timeout behavior is preserved.
 - Given an evaluated action, when recording audit/status, then actual mode, policy outcomes, stable correlation and unsupported reason are present without credentials, PR prose, raw commands or private contents. Passport presence alone never establishes active quota enforcement.
 - Given the companion Agent Passport quota contract, when qualifying hosted support, then compatible deployed server and published package tests pass before enforcement claims. Local hard denials can ship independently of atomic hosted accounting.
 - Given typed routing or unsupported-limit denial removed as a mutation, when regressions run, then a named assertion fails before restoration. Verify pre-push/CI collection, package contents and installed hook copies.
+- Given mapping, mode or coverage changes, when delivery is complete, then README, quickstart, security/verification/tool-mapping docs, framework pages, CLI setup/status output, install scripts, templates, examples, package manifests and changelog describe the same supported actions and hosted requirement. Update generated copies through their owner; list every unchanged surface with evidence.
+- Given existing installations and passports, when old/new package and server versions interoperate, then namespaced/root limits, explicit zero/false values, warn/enforce modes and unavailable transport retain a conservative result. Record upgrade, rollback, audit, telemetry, latency and user-support side effects; do not silently rewrite local configuration.
 
 ## Verify
 
@@ -74,6 +77,8 @@ boundary. Do not issue real PRs or alter the reviewer's installed hooks/passport
 Test local/enforce, explicit warn, hosted allow/deny/unavailable, retry, absent
 context, mode switching and old/new server compatibility. Record exact versions
 and observed outcomes before staging-to-main release.
+Search docs, package examples and generated mapping copies for each changed
+action/limit. Run package-content checks so published hooks match the tested files.
 
 ## Delivery boundaries
 
