@@ -9,6 +9,9 @@ sources:
   - bin/lib/tool-mapping.sh
   - bin/lib/command-hook-adapter.sh
   - packages/core/src/core/tool-pack-mapping.json
+publish_files:
+  - bin/aport-guardrail-api.sh
+  - bin/aport-guardrail-bash.sh
 aport_decision: b62d5827-192f-4ade-81fc-003ed70fa491
 ---
 
