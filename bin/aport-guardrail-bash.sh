@@ -47,6 +47,8 @@ TOOL_NAME="$1"
 # Default empty object via variable to avoid bash parsing ${2:-{}} as ${2:-{ + literal }
 DEFAULT_CONTEXT='{}'
 CONTEXT_JSON="${2:-$DEFAULT_CONTEXT}"
+REPOSITORY_COMMAND_CONTEXT=""
+REPOSITORY_CORRELATION=""
 
 # SECURITY: Validate tool name to prevent injection attacks
 if ! validate_tool_name "$TOOL_NAME"; then
@@ -60,13 +62,8 @@ if ! validate_json_size "$CONTEXT_JSON"; then
     exit 1
 fi
 
-# DEBUG: Print received arguments (sanitized to prevent leaking sensitive data)
 if [ -n "$DEBUG_APORT" ]; then
-    echo "DEBUG: TOOL_NAME=$TOOL_NAME" >&2
-    # SECURITY: Sanitize context JSON to prevent logging sensitive data
-    SANITIZED_CONTEXT=$(sanitize_log_value "$CONTEXT_JSON" "context")
-    echo "DEBUG: CONTEXT_JSON=$SANITIZED_CONTEXT" >&2
-    echo "DEBUG: CONTEXT length=${#CONTEXT_JSON}" >&2
+    echo "DEBUG: TOOL_NAME=$TOOL_NAME CONTEXT length=${#CONTEXT_JSON}" >&2
 fi
 
 # Ensure APort data dir exists (for decision.json, audit.log) with restricted permissions
@@ -131,6 +128,11 @@ write_decision() {
 
     # Build reasons array per OAP v1.0 spec
     local reasons
+    if [ "$allow" = false ] && [ -n "${REPOSITORY_COMMAND_CONTEXT:-}" ] \
+        && ! aport_hook_is_hard_failure_reason "$deny_code"; then
+        deny_message="Shell verification rejected the repository mutation ($deny_code)"
+        deny_code="oap.repository_shell_denied"
+    fi
     if [ "$allow" = "true" ]; then
         reasons="$(jq -cn '[{code:"oap.allowed", message:"All policy checks passed"}]')"
     else
@@ -208,7 +210,7 @@ write_decision() {
     # The harness that made the call. Self-reported by the hook, recorded for audit only, never an authorization
     # input. Restricted to a safe charset so a hostile value cannot forge another field in the line.
     audit_framework="$(printf '%s' "${APORT_HOOK_FRAMEWORK:-}" | LC_ALL=C tr -cd 'A-Za-z0-9._-' | head -c 40)"
-    audit_entry="[$(date -u +%Y-%m-%d\ %H:%M:%S)] tool=$TOOL_NAME${audit_framework:+ framework=$audit_framework} decision_id=$decision_id allow=$allow policy=$policy_id code=$deny_code${audit_context}"
+    audit_entry="[$(date -u +%Y-%m-%d\ %H:%M:%S)] tool=$TOOL_NAME${audit_framework:+ framework=$audit_framework} decision_id=$decision_id allow=$allow policy=$policy_id mode=local enforcement=$(aport_hook_enforcement_mode) code=$deny_code${REPOSITORY_CORRELATION:+ correlation=$REPOSITORY_CORRELATION}${audit_context}"
 
     audit_status=0
     aport_hook_append_audit_line "$AUDIT_LOG" "$audit_entry" || audit_status=$?
@@ -226,6 +228,9 @@ write_decision() {
     fi
 
     if [ "$allow" = "true" ]; then
+        if [ -n "${REPOSITORY_COMMAND_CONTEXT:-}" ]; then
+            exec "$SCRIPT_DIR/bin/aport-guardrail-bash.sh" git.create_pr "$REPOSITORY_COMMAND_CONTEXT"
+        fi
         exit 0
     else
         exit 1
@@ -269,18 +274,26 @@ if [[ -z "$POLICY_ID" ]]; then
     write_decision false "unknown" "oap.unknown_capability" "Tool '$TOOL_NAME' is not mapped to a policy pack"
 fi
 
+if [[ "$POLICY_ID" == system.command.execute.* ]]; then
+    repository_context="$(aport_repository_command_context "$CONTEXT_JSON")"
+    if printf '%s' "$repository_context" | jq -e 'has("error")' > /dev/null; then
+        write_decision false "code.repository.merge.v1" "oap.missing_required_context" "Unsupported repository mutation. Use gh pr create or gh pr new with explicit --repo and --head to prevent implicit pushes or forks"
+    fi
+    if printf '%s' "$repository_context" | jq -e 'has("action")' > /dev/null; then
+        CALL_ID="$(printf '%s' "$CONTEXT_JSON" | jq -r '.repository_call_id // ""')"
+        REPOSITORY_CORRELATION="$(aport_repository_operation_key "${CALL_ID:-local-$$}" "pr.create")"
+        # Shell head evidence is not a substitute for the PR's base branch.
+        REPOSITORY_COMMAND_CONTEXT="$(printf '%s' "$repository_context" | jq -c --arg key "$REPOSITORY_CORRELATION" 'del(.branch) + {operation_correlation:$key}')"
+    fi
+elif [[ "$POLICY_ID" == code.repository.merge.* ]]; then
+    REPOSITORY_CORRELATION="$(printf '%s' "$CONTEXT_JSON" | jq -r '.operation_correlation // "" | select(type == "string" and test("^[a-f0-9]{64}$"))')"
+fi
+
 # Capability-specific context summary for audit log (command, recipient, repo/branch, file_path, etc.)
 CONTEXT_SUMMARY=""
 if [ -n "$CONTEXT_JSON" ] && [ "$CONTEXT_JSON" != "{}" ]; then
-    if [[ "$POLICY_ID" == "system.command.execute"* ]]; then
-        CONTEXT_SUMMARY=$(echo "$CONTEXT_JSON" | jq -r '.command // .cmd // .args[0] // ""' 2> /dev/null || true)
-    elif [[ "$POLICY_ID" == "messaging.message.send"* ]]; then
+    if [[ "$POLICY_ID" == "messaging.message.send"* ]]; then
         CONTEXT_SUMMARY=$(echo "$CONTEXT_JSON" | jq -r '.recipient // .to // ""' 2> /dev/null || true)
-    elif [[ "$POLICY_ID" == "code.repository.merge"* ]]; then
-        REPO=$(echo "$CONTEXT_JSON" | jq -r '.repo // .repository // ""' 2> /dev/null || true)
-        BRANCH=$(echo "$CONTEXT_JSON" | jq -r '.branch // ""' 2> /dev/null || true)
-        [ -n "$REPO" ] && CONTEXT_SUMMARY="$REPO"
-        [ -n "$BRANCH" ] && CONTEXT_SUMMARY="${CONTEXT_SUMMARY:+$CONTEXT_SUMMARY }$BRANCH"
     elif [[ "$POLICY_ID" == "data.file.read.v1" ]] || [[ "$POLICY_ID" == "data.file.write.v1" ]]; then
         CONTEXT_SUMMARY=$(echo "$CONTEXT_JSON" | jq -r '.file_path // .path // ""' 2> /dev/null || true)
     elif [[ "$POLICY_ID" == "web.fetch.v1" ]]; then
@@ -359,7 +372,14 @@ POLICY_BASE=$(echo "$POLICY_ID" | sed 's/\.v[0-9]*$//')
 if [[ "$POLICY_ID" == "messaging.message.send"* ]]; then
     LIMITS=$(echo "$PASSPORT" | jq '.limits | if .["messaging.message.send"] then .["messaging.message.send"] else ({msgs_per_min, msgs_per_day, allowed_recipients, approval_required} | with_entries(select(.value != null))) end')
 elif [[ "$POLICY_ID" == "code.repository.merge"* ]]; then
-    LIMITS=$(echo "$PASSPORT" | jq '.limits | if .["code.repository.merge"] then .["code.repository.merge"] else ({max_prs_per_day, max_merges_per_day, max_pr_size_kb, allowed_repos, allowed_base_branches, allowed_paths, require_review, daily_repo_pushes} | with_entries(select(.value != null))) end')
+    LIMITS=$(printf '%s' "$PASSPORT" | jq -c '
+        def repo_keys: {max_prs_per_day, max_merges_per_day, max_pr_size_kb, allowed_repos,
+                        allowed_base_branches, allowed_paths, path_allowlist, require_review, requires_review, daily_repo_pushes}
+                       | with_entries(select(.value != null));
+        repo_keys + (.limits | repo_keys) + (.limits.repo // {} | repo_keys)
+        + (.limits["code.repository.merge.v1"] // {} | repo_keys)
+        + (.limits["code.repository.merge"] // {} | repo_keys)
+    ')
 elif [[ "$POLICY_ID" == "code.release.publish"* ]]; then
     LIMITS=$(echo "$PASSPORT" | jq '.limits | if .["code.release.publish"] then .["code.release.publish"] else ({allowed_repos, allowed_extensions} | with_entries(select(.value != null))) end')
 elif [[ "$POLICY_ID" == "mcp.tool.execute"* ]]; then
@@ -453,19 +473,6 @@ context_repo_action() {
             echo "pr.create"
             ;;
     esac
-}
-
-json_array_length_or_number() {
-    local key1="$1"
-    local key2="$2"
-    echo "$CONTEXT_JSON" | jq -r --arg key1 "$key1" --arg key2 "$key2" '
-        .[$key1] as $primary
-        | .[$key2] as $secondary
-        | if ($primary | type) == "array" then ($primary | length)
-          elif ($secondary | type) == "array" then ($secondary | length)
-          else ($primary // $secondary // 0)
-          end
-    ' 2> /dev/null || echo "0"
 }
 
 is_allowed_by_patterns() {
@@ -2032,25 +2039,75 @@ is_sensitive_release_file() {
 # Evaluate policy-specific limits
 if [[ "$POLICY_ID" == "code.repository.merge"* ]]; then
     REPO_ACTION="$(context_repo_action)"
-    FILES_CHANGED=$(json_array_length_or_number "files_changed" "files")
-    MAX_PR_SIZE_KB=$(echo "$LIMITS" | jq -r '.max_pr_size_kb // 500')
-    LINES_ADDED=$(echo "$CONTEXT_JSON" | jq -r '.lines_added // .additions // 0' 2> /dev/null || echo "0")
-    LINES_REMOVED=$(echo "$CONTEXT_JSON" | jq -r '.lines_removed // .deletions // 0' 2> /dev/null || echo "0")
-    case "$LINES_ADDED" in '' | *[!0-9]*) LINES_ADDED=0 ;; esac
-    case "$LINES_REMOVED" in '' | *[!0-9]*) LINES_REMOVED=0 ;; esac
-    case "$MAX_PR_SIZE_KB" in '' | *[!0-9]*) MAX_PR_SIZE_KB=500 ;; esac
-    TOTAL_LINES=$((LINES_ADDED + LINES_REMOVED))
-    if [ "$TOTAL_LINES" -gt 0 ] 2> /dev/null; then
-        ESTIMATED_SIZE_KB=$(((TOTAL_LINES + 9) / 10))
-        if [ "$ESTIMATED_SIZE_KB" -gt "$MAX_PR_SIZE_KB" ]; then
-            write_decision false "$POLICY_ID" "oap.limit_exceeded" "PR size exceeds limit: ${ESTIMATED_SIZE_KB}KB > ${MAX_PR_SIZE_KB}KB (${TOTAL_LINES} lines)"
-        fi
-    elif [ "$FILES_CHANGED" -gt "$MAX_PR_SIZE_KB" ]; then
-        write_decision false "$POLICY_ID" "oap.limit_exceeded" "PR file count $FILES_CHANGED exceeds fallback limit of $MAX_PR_SIZE_KB"
+    if ! printf '%s' "$CONTEXT_JSON" | jq -e '
+        type == "object"
+        and (.action == null or (.action | IN("pr.create", "pull_request.create", "pr.update", "pull_request.update",
+                                              "pr.merge", "pr.merged", "repo.merge", "repo.push", "push",
+                                              "branch.create", "branch.delete")))
+        and ([.repo, .repository] | map(select(. != null)) | unique | length <= 1)
+        and ([.repo, .repository] | all(.[]; . == null or
+            (type == "string" and test("^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$"))))
+        and ([.branch, .base_branch] | all(.[]; . == null or type == "string"))
+    ' > /dev/null; then
+        write_decision false "$POLICY_ID" "oap.invalid_tool_arguments" "Invalid or conflicting repository action evidence"
     fi
+    case "$(printf '%s' "$TOOL_NAME" | tr '[:upper:]' '[:lower:]')" in
+        git.push | *.git.push) [ "$REPO_ACTION" = repo.push ] ;;
+        git.merge | *.git.merge) [ "$REPO_ACTION" = pr.merge ] ;;
+        git.create_pr | *.git.create_pr) [[ "$REPO_ACTION" = pr.create || "$REPO_ACTION" = pr.update ]] ;;
+        *) true ;;
+    esac || write_decision false "$POLICY_ID" "oap.invalid_tool_arguments" "Repository action conflicts with the tool"
+    UNSUPPORTED_REPO_LIMITS="$(printf '%s' "$PASSPORT" | jq -r --arg action "$REPO_ACTION" '
+        [., .limits, .limits.repo, .limits["code.repository.merge"], .limits["code.repository.merge.v1"]] as $scopes
+        | [
+            (if $action == "pr.create" then "max_prs_per_day"
+             elif $action == "pr.merge" then "max_merges_per_day"
+             elif $action == "repo.push" then "daily_repo_pushes" else empty end),
+            (if $action == "pr.merge" then "require_review", "requires_review" else empty end)
+          ]
+        | map(. as $key | select(any($scopes[]; .[$key] != null and
+              (if ($key | endswith("review")) then .[$key] != false else true end))))
+        | join(", ")
+    ')"
+    if [ -n "$UNSUPPORTED_REPO_LIMITS" ]; then
+        write_decision false "$POLICY_ID" "oap.unsupported_limit" "Local repository verification cannot enforce $UNSUPPORTED_REPO_LIMITS; configure a compatible hosted verifier"
+    fi
+    if ! printf '%s' "$LIMITS" | jq -e '
+        [.allowed_repos, .allowed_base_branches, .allowed_paths, .path_allowlist]
+        | all(.[]; . == null or (type == "array" and all(.[]; type == "string" and length > 0)))
+    ' > /dev/null; then
+        write_decision false "$POLICY_ID" "oap.invalid_limit" "Repository allowlists must contain strings"
+    fi
+    SIZE_RESULT="$(printf '%s' "$CONTEXT_JSON" | jq -r --argjson limits "$LIMITS" --arg action "$REPO_ACTION" '
+        def count: type == "number" and . >= 0 and floor == .;
+        (if $limits | has("max_pr_size_kb") then $limits.max_pr_size_kb else 500 end) as $max
+        | (.files_changed // .files) as $files
+        | (.lines_added // .additions) as $added
+        | (.lines_removed // .deletions) as $removed
+        | if ($max | count | not) then "invalid_limit"
+          elif ($files != null and ($files | type != "array" and (count | not)))
+               or ([$added, $removed] | any(.[]; . != null and (count | not))) then "invalid_tool_arguments"
+          elif $limits.max_pr_size_kb != null and ($action | IN("pr.create", "pr.update"))
+               and $files == null and ($added == null or $removed == null) then "missing_required_context"
+          else (($added // 0) + ($removed // 0)) as $lines
+               | (if $lines > 0 then ($lines / 10 | ceil)
+                  elif ($files | type) == "array" then ($files | length)
+                  else ($files // 0) end) as $size
+               | if $size > $max then "limit_exceeded" else "ok" end
+          end
+    ')"
+    case "$SIZE_RESULT" in
+        invalid_limit) write_decision false "$POLICY_ID" "oap.invalid_limit" "max_pr_size_kb must be a nonnegative integer" ;;
+        invalid_tool_arguments) write_decision false "$POLICY_ID" "oap.invalid_tool_arguments" "Invalid repository change evidence" ;;
+        missing_required_context) write_decision false "$POLICY_ID" "oap.missing_required_context" "Repository policy requires changed-file or line-count evidence for max_pr_size_kb" ;;
+        limit_exceeded) write_decision false "$POLICY_ID" "oap.limit_exceeded" "PR size estimate exceeds max_pr_size_kb" ;;
+    esac
 
     # Check allowed repos
     REPO=$(echo "$CONTEXT_JSON" | jq -r '.repo // .repository // ""')
+    if [ -z "$REPO" ] && has_restrictive_patterns "$(printf '%s' "$LIMITS" | jq -c '.allowed_repos // []')"; then
+        write_decision false "$POLICY_ID" "oap.missing_required_context" "Repository policy requires repository evidence"
+    fi
     if [ -n "$REPO" ]; then
         ALLOWED_REPOS_JSON=$(echo "$LIMITS" | jq -c '.allowed_repos // []')
         HAS_ALLOWED_REPOS=$(pattern_count "$ALLOWED_REPOS_JSON")
@@ -2066,6 +2123,9 @@ if [[ "$POLICY_ID" == "code.repository.merge"* ]]; then
     else
         BRANCH=$(echo "$CONTEXT_JSON" | jq -r '.base_branch // .branch // ""')
     fi
+    if [ -z "$BRANCH" ] && has_restrictive_patterns "$(printf '%s' "$LIMITS" | jq -c '.allowed_base_branches // []')"; then
+        write_decision false "$POLICY_ID" "oap.missing_required_context" "Repository policy requires target branch evidence"
+    fi
     if [ -n "$BRANCH" ]; then
         ALLOWED_BRANCHES_JSON=$(echo "$LIMITS" | jq -c '.allowed_base_branches // []')
         HAS_ALLOWED_BRANCHES=$(pattern_count "$ALLOWED_BRANCHES_JSON")
@@ -2075,7 +2135,12 @@ if [[ "$POLICY_ID" == "code.repository.merge"* ]]; then
     fi
 
     # Check allowed changed paths when configured.
-    ALLOWED_PATHS_JSON=$(echo "$LIMITS" | jq -c '.allowed_paths // []')
+    if printf '%s' "$LIMITS" | jq -e '
+        .allowed_paths != null and .path_allowlist != null and .allowed_paths != .path_allowlist
+    ' > /dev/null; then
+        write_decision false "$POLICY_ID" "oap.invalid_limit" "Repository path allowlist settings conflict"
+    fi
+    ALLOWED_PATHS_JSON=$(echo "$LIMITS" | jq -c '.allowed_paths // .path_allowlist // []')
     if has_restrictive_patterns "$ALLOWED_PATHS_JSON"; then
         CHANGED_PATHS_JSON=$(echo "$CONTEXT_JSON" | jq -c '
             [
@@ -2236,7 +2301,7 @@ if [[ "$POLICY_ID" == "system.command.execute"* ]]; then
             fi
         done < <(echo "$ALLOWED_COMMANDS_JSON" | jq -r '.[]? // empty')
         if [ "$COMMAND_ALLOWED" = false ] && [ "${HAS_ALLOWED:-0}" -gt 0 ] 2> /dev/null; then
-            write_decision false "$POLICY_ID" "oap.command_not_allowed" "Command '$COMMAND' is not in allowed list"
+            write_decision false "$POLICY_ID" "oap.command_not_allowed" "Command is not in allowed list"
         fi
 
         # Check built-in security patterns (surgical - dangerous operations only)

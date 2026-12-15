@@ -1,5 +1,7 @@
 <div align="center">
 
+See [Repository action limits](docs/operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 # <img src="https://aport.io/logo.svg" alt="APort logo" width="31" /> APort Agent Guardrails
 
 [![npm](https://img.shields.io/npm/v/@aporthq/aport-agent-guardrails.svg)](https://www.npmjs.com/package/@aporthq/aport-agent-guardrails)

@@ -1,5 +1,7 @@
 # Security Policy
 
+See [Repository action limits](docs/operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 APort Agent Guardrails provides pre-action authorization for AI agents and
 agent-operated automation. It checks an action against an Open Agent Passport
 (OAP) passport and policy before the action runs.

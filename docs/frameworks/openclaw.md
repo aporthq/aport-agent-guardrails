@@ -1,5 +1,7 @@
 # APort Guardrails — OpenClaw
 
+See [Repository action limits](../operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 APort integrates with the current public OpenClaw release as a plugin. The plugin registers `before_tool_call` and blocks disallowed tools before execution. No OpenClaw core patch or native guardrail-provider merge is required.
 
 ## Quick start

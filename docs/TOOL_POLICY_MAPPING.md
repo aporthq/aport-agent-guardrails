@@ -1,5 +1,7 @@
 # Tool → policy pack mapping
 
+See [Repository action limits](operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 The shell/API guardrail entrypoints invoke the guardrail with a **tool name** and **context JSON**. The guardrail maps the tool name to a **policy pack** in `external/aport-policies/` and evaluates the request against that policy and the passport.
 
 This mapping is implemented in `bin/aport-guardrail-api.sh` and

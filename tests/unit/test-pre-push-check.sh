@@ -45,6 +45,10 @@ case "${1:-}" in
         printf 'cache-root %s\n' "${APORT_CODEX_PROVIDER_CACHE_ROOT:-}" >> "$APORT_PRE_PUSH_FAKE_LOG"
         exit 0
         ;;
+    tests/unit/test-repository-action-limits.sh)
+        printf 'repository-action-limits\n' >> "$APORT_PRE_PUSH_FAKE_LOG"
+        exit 0
+        ;;
 esac
 
 exec "$APORT_REAL_BASH" "$@"
@@ -94,6 +98,7 @@ if [ "$exit_code" -ne 0 ]; then
 fi
 
 grep -q '^codex-provider-surface$' "$LOG_FILE" || fail "fast pre-push did not run the Codex provider surface check"
+grep -q '^repository-action-limits$' "$LOG_FILE" || fail "fast pre-push did not run the repository action limits check"
 grep -q "^cache-root $TEST_DIR/custom-cache$" "$LOG_FILE" || fail "pre-push overwrote the explicit Codex provider cache root"
 grep -q '^openclaw-live$' "$LOG_FILE" || fail "fast pre-push ignored APORT_PRE_PUSH_INCLUDE_OPENCLAW_LIVE=1"
 grep -q '^gitleaks detect ' "$LOG_FILE" || fail "fast pre-push ignored APORT_PRE_PUSH_INCLUDE_OPTIONAL=1 for gitleaks"

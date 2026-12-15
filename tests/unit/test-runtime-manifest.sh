@@ -85,6 +85,17 @@ jq -e '.hookSpecificOutput.permissionDecision == "deny" and (.hookSpecificOutput
     exit 1
 }
 
+cmp "$REPO_ROOT/bin/lib/repository-command.py" "$RUNTIME_DIR/bin/lib/repository-command.py" \
+    || fail "installed runtime must contain the repository command adapter"
+jq '.limits["system.command.execute"].allowed_commands += ["gh"]
+    | .limits["code.repository.merge"].max_prs_per_day = 0' \
+    "$REPO_ROOT/tests/fixtures/passport.oap-v1.json" > "$CONFIG_DIR/aport/passport.json"
+printf '%s' '{"tool_name":"Bash","tool_input":{"command":"gh pr new -R example/repo -H feature"}}' \
+    | APORT_CLAUDE_CODE_CONFIG_DIR="$CONFIG_DIR" "$RUNTIME_DIR/bin/aport-claude-code-hook.sh" \
+    | jq -e '.hookSpecificOutput.permissionDecision == "deny" and
+        (.hookSpecificOutput.permissionDecisionReason | contains("oap.unsupported_limit"))' > /dev/null \
+    || fail "installed Claude hook must deny a PR request subject to a local quota"
+
 # Regression: manifest "tree" entries are submodule checkouts. In a recursive clone `external/<sub>/.git` is a
 # directory holding the object database and `.git/config` remote URLs; in a worktree checkout it is a gitlink
 # file. Before the fix all three installers (bin/lib/runtime.sh, python setup.py, runtime_assets.py) copied it
