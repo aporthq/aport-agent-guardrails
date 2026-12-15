@@ -277,7 +277,7 @@ fi
 if [[ "$POLICY_ID" == system.command.execute.* ]]; then
     repository_context="$(aport_repository_command_context "$CONTEXT_JSON")"
     if printf '%s' "$repository_context" | jq -e 'has("error")' > /dev/null; then
-        write_decision false "code.repository.merge.v1" "oap.missing_required_context" "Repository mutation requires an explicit supported GitHub CLI form and target"
+        write_decision false "code.repository.merge.v1" "oap.missing_required_context" "Unsupported repository mutation. Use gh pr create or gh pr new with explicit --repo and --head to prevent implicit pushes or forks"
     fi
     if printf '%s' "$repository_context" | jq -e 'has("action")' > /dev/null; then
         CALL_ID="$(printf '%s' "$CONTEXT_JSON" | jq -r '.repository_call_id // ""')"

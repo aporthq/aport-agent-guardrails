@@ -4,32 +4,10 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import sys
 
 
-def current_branch(cwd):
-    if not isinstance(cwd, str) or not os.path.isabs(cwd):
-        return None
-    try:
-        result = subprocess.run(
-            ["/usr/bin/git", "symbolic-ref", "--quiet", "--short", "HEAD"],
-            cwd=cwd,
-            env={"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"},
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=0.5,
-            check=True,
-        )
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return None
-    branch = result.stdout.removesuffix("\n")
-    return branch if re.fullmatch(r"[A-Za-z0-9_./-]+", branch) else None
-
-
-def classify(command, cwd):
+def classify(command):
     try:
         words = shlex.split(command)
     except ValueError:
@@ -68,6 +46,8 @@ def classify(command, cwd):
         else:
             positional.append(word)
 
+    if positional[:2] == ["pr", "new"]:
+        positional[1] = "create"
     if positional[:2] not in (["pr", "create"], ["pr", "edit"], ["pr", "merge"]):
         if positional[:1] in (["api"], ["alias"]):
             raise ValueError("GitHub CLI API calls and aliases lack typed repository evidence")
@@ -99,9 +79,8 @@ def classify(command, cwd):
         if key in evidence and not re.fullmatch(r"[A-Za-z0-9_./-]+", evidence[key]):
             raise ValueError("Repository mutation requires a literal branch reference")
     if "branch" not in evidence:
-        branch = current_branch(cwd)
-        if branch:
-            evidence["branch"] = branch
+        # gh can push or fork without --head, even when local HEAD is known.
+        raise ValueError("PR creation requires an explicit head branch")
     return {"action": "pr.create", **evidence}
 
 
@@ -110,7 +89,7 @@ try:
     args = context.get("args")
     fallback = args[0] if isinstance(args, list) and args else ""
     command = context.get("command") or context.get("cmd") or fallback
-    print(json.dumps(classify(command, context.get("repository_cwd")) if isinstance(command, str) else {}))
+    print(json.dumps(classify(command) if isinstance(command, str) else {}))
 except (ValueError, AttributeError, TypeError):
     # Only fixed diagnostics constructed above may reach the audit record.
     print(json.dumps({"error": "Repository mutation target or shell syntax is unsupported"}))

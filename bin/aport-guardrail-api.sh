@@ -110,7 +110,7 @@ REPOSITORY_KEY=""
 if [[ "$POLICY_ID" == system.command.execute.* ]]; then
     REPOSITORY_CONTEXT="$(aport_repository_command_context "$CONTEXT_JSON")"
     if printf '%s' "$REPOSITORY_CONTEXT" | jq -e 'has("error")' > /dev/null; then
-        REPOSITORY_ERROR="Repository mutation requires an explicit supported GitHub CLI form and target"
+        REPOSITORY_ERROR="Unsupported repository mutation. Use gh pr create or gh pr new with explicit --repo and --head to prevent implicit pushes or forks"
     elif printf '%s' "$REPOSITORY_CONTEXT" | jq -e 'has("action")' > /dev/null; then
         CALL_ID="$(printf '%s' "$CONTEXT_JSON" | jq -r '.repository_call_id // ""')"
         if [ -n "$CALL_ID" ]; then

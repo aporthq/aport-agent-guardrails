@@ -1,6 +1,6 @@
 # Repository action limits
 
-The shell hooks evaluate a direct `gh pr create` under `system.command.execute.v1` and then `code.repository.merge.v1`. Use `--repo OWNER/REPO` or `-R OWNER/REPO` and give `--base BRANCH` when branch restrictions apply. The hosted repository request also needs head-branch evidence and a stable tool call ID from the host. The adapter accepts `--head BRANCH` or reads the symbolic HEAD of the absolute working directory supplied by the harness with a bounded, read-only Git command. Specify the repository, base and head explicitly when calling from a checkout with multiple remotes or a fork.
+The shell hooks evaluate direct `gh pr create` and its built-in alias `gh pr new` under `system.command.execute.v1` and then `code.repository.merge.v1`. Supply both `--repo OWNER/REPO` (or `-R`) and `--head BRANCH` (or `-H`). Without an explicit head, GitHub CLI may push or fork, so the hooks reject the request even in a checkout with a known current branch. Give `--base BRANCH` when branch restrictions apply. Hosted verification also needs a stable tool call ID from the host.
 
 For example, the Claude Code hook receives this pre-action payload.
 

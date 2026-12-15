@@ -1001,11 +1001,6 @@ aport_hook_context_from_payload() {
             | map(select(. != null)) | unique) as $call_ids
             | if ($call_ids | length) == 1 and ($call_ids[0] | type == "string" and length <= 512)
               then {repository_call_id: $call_ids[0]} else {} end)
-        + (([$ti.cwd, $ti.workdir] | map(select(. != null)) | unique) as $tool_dirs
-            | if ($tool_dirs | length) == 1 and ($tool_dirs[0] | type == "string")
-              then {repository_cwd: $tool_dirs[0]}
-              elif ($tool_dirs | length) == 0 and (.cwd | type == "string")
-              then {repository_cwd: .cwd} else {} end)
         + (((.shell // $ti.shell // "") | tostring) as $sh | if $sh == "" then {} else {shell: $sh} end))
       elif $kind == "file_read" then
         {

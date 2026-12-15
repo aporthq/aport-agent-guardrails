@@ -90,7 +90,7 @@ cmp "$REPO_ROOT/bin/lib/repository-command.py" "$RUNTIME_DIR/bin/lib/repository-
 jq '.limits["system.command.execute"].allowed_commands += ["gh"]
     | .limits["code.repository.merge"].max_prs_per_day = 0' \
     "$REPO_ROOT/tests/fixtures/passport.oap-v1.json" > "$CONFIG_DIR/aport/passport.json"
-printf '%s' '{"tool_name":"Bash","tool_input":{"command":"gh pr create -R example/repo"}}' \
+printf '%s' '{"tool_name":"Bash","tool_input":{"command":"gh pr new -R example/repo -H feature"}}' \
     | APORT_CLAUDE_CODE_CONFIG_DIR="$CONFIG_DIR" "$RUNTIME_DIR/bin/aport-claude-code-hook.sh" \
     | jq -e '.hookSpecificOutput.permissionDecision == "deny" and
         (.hookSpecificOutput.permissionDecisionReason | contains("oap.unsupported_limit"))' > /dev/null \

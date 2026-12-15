@@ -16,22 +16,27 @@ jq '.limits["system.command.execute"].allowed_commands += ["gh","printf"]
     | .limits["code.repository.merge"].max_prs_per_day = 0' \
     "$root/tests/fixtures/passport.oap-v1.json" > "$passport"
 
+implicit="$payload"
+payload="$(jq -c '.tool_input.command += " --head feature"' <<< "$implicit")"
+alias_payload="$(jq -c '.tool_input.command |= sub("pr create"; "pr new")' <<< "$payload")"
 for enforcement in enforce warn; do
     printf 'APORT_GUARDRAIL_MODE=local\nAPORT_ENFORCEMENT=%s\n' "$enforcement" > "$mode"
-    output="$(printf '%s' "$payload" | bash "$root/bin/aport-claude-code-hook.sh")"
-    if ! jq -e '.hookSpecificOutput.permissionDecision == "deny" and
-        (.hookSpecificOutput.permissionDecisionReason | contains("oap.unsupported_limit"))' <<< "$output" > /dev/null; then
-        echo "FAIL: repository quota denial survives $enforcement"
-        exit 1
-    fi
-    if ! tail -n 2 "$audit" | grep -q 'allow=true policy=system.command.execute.v1'; then
-        echo "FAIL: shell policy was evaluated before typed repository policy"
-        exit 1
-    fi
-    if ! tail -n 1 "$audit" | grep -q 'tool=git.create_pr .*allow=false policy=code.repository.merge.v1 .*code=oap.unsupported_limit'; then
-        echo "FAIL: explicit PR mutation was routed to the repository evaluator"
-        exit 1
-    fi
+    for request in "$payload" "$alias_payload"; do
+        output="$(printf '%s' "$request" | bash "$root/bin/aport-claude-code-hook.sh")"
+        if ! jq -e '.hookSpecificOutput.permissionDecision == "deny" and
+            (.hookSpecificOutput.permissionDecisionReason | contains("oap.unsupported_limit"))' <<< "$output" > /dev/null; then
+            echo "FAIL: repository quota denial survives $enforcement"
+            exit 1
+        fi
+        if ! tail -n 2 "$audit" | grep -q 'allow=true policy=system.command.execute.v1'; then
+            echo "FAIL: shell policy was evaluated before typed repository policy"
+            exit 1
+        fi
+        if ! tail -n 1 "$audit" | grep -q 'tool=git.create_pr .*allow=false policy=code.repository.merge.v1 .*code=oap.unsupported_limit'; then
+            echo "FAIL: explicit PR mutation was routed to the repository evaluator"
+            exit 1
+        fi
+    done
 done
 
 if grep -q 'private-marker' "$audit" "$scratch/aport/session-decisions.jsonl"; then
@@ -48,13 +53,35 @@ cp "$passport" "$scratch/with-quota.json"
 jq 'del(.limits["code.repository.merge"].max_prs_per_day, .limits["code.repository.merge"].max_pr_size_kb)
     | .limits["code.repository.merge"].allowed_base_branches = ["main"]' \
     "$scratch/with-quota.json" > "$passport"
-head_only="$(jq -c '.tool_input.command += " --head main"' <<< "$payload")"
+head_only="$(jq -c '.tool_input.command += " --head main"' <<< "$implicit")"
 output="$(printf '%s' "$head_only" | bash "$root/bin/aport-claude-code-hook.sh")"
 jq -e '.hookSpecificOutput.permissionDecision == "deny" and
     (.hookSpecificOutput.permissionDecisionReason | contains("oap.missing_required_context"))' <<< "$output" > /dev/null || {
     echo "FAIL: shell head branch cannot satisfy a restrictive base policy"
     exit 1
 }
+git init -q -b work-branch "$scratch/checkout"
+jq '.limits.daily_repo_pushes = 0' "$passport" > "$scratch/push.json"
+mv "$scratch/push.json" "$passport"
+for verb in create new; do
+    request="$(jq -c --arg cwd "$scratch/checkout" --arg verb "$verb" '
+        .cwd = $cwd | .tool_input.command |= (sub("pr create"; "pr " + $verb) + " --base main")
+    ' <<< "$implicit")"
+    for enforcement in enforce warn; do
+        printf 'APORT_GUARDRAIL_MODE=local\nAPORT_ENFORCEMENT=%s\n' "$enforcement" > "$mode"
+        output="$(printf '%s' "$request" | bash "$root/bin/aport-claude-code-hook.sh")"
+        jq -e '.hookSpecificOutput.permissionDecision == "deny" and
+            (.hookSpecificOutput.permissionDecisionReason | contains("oap.missing_required_context"))' <<< "$output" > /dev/null || {
+            echo "FAIL: gh pr $verb without --head can push in $enforcement"
+            exit 1
+        }
+    done
+done
+printf 'APORT_GUARDRAIL_MODE=local\nAPORT_ENFORCEMENT=enforce\n' > "$mode"
+explicit="$(jq -c '.tool_input.command += " -H feature"' <<< "$request")"
+output="$(printf '%s' "$explicit" | bash "$root/bin/aport-claude-code-hook.sh")"
+test -z "$output"
+echo "PASS: implicit pushes blocked even with known HEAD, explicit -H allowed"
 mv "$scratch/with-quota.json" "$passport"
 
 cat > "$scratch/transport.cjs" << 'JS'
@@ -83,7 +110,11 @@ JS
 printf 'APORT_GUARDRAIL_MODE=api\nAPORT_ENFORCEMENT=enforce\n' > "$mode"
 export NODE_OPTIONS="--require=$scratch/transport.cjs"
 export REPOSITORY_REQUESTS="$scratch/requests.jsonl"
-payload="$(jq -c '.tool_input.command += " --base main --head feature"' <<< "$payload")"
+output="$(printf '%s' "$implicit" | TEST_REPOSITORY_API=allow bash "$root/bin/aport-claude-code-hook.sh")"
+jq -e '.hookSpecificOutput.permissionDecision == "deny"' <<< "$output" > /dev/null
+jq -es 'map(.policy) == ["system.command.execute.v1"]' "$REPOSITORY_REQUESTS" > /dev/null
+: > "$REPOSITORY_REQUESTS"
+payload="$(jq -c '.tool_input.command += " --base main"' <<< "$payload")"
 for response in allow deny unavailable legacy; do
     output="$(printf '%s' "$payload" | TEST_REPOSITORY_API="$response" bash "$root/bin/aport-claude-code-hook.sh")"
     if [ "$response" = allow ]; then
@@ -99,7 +130,7 @@ for response in allow deny unavailable legacy; do
         }
     fi
 done
-second_payload="$(jq -c '.tool_use_id = "test-call-2"' <<< "$payload")"
+second_payload="$(jq -c '.tool_use_id = "test-call-2" | .tool_input.command |= sub("pr create"; "pr new")' <<< "$payload")"
 output="$(printf '%s' "$second_payload" | TEST_REPOSITORY_API=allow bash "$root/bin/aport-claude-code-hook.sh")"
 if [ -n "$output" ]; then
     echo "FAIL: hosted allow for a distinct operation did not allow the shell call" >&2
@@ -160,17 +191,10 @@ jq -cn --arg command 'gh -R example/repro pr create --base=main --head=feature -
     | python3 "$root/bin/lib/repository-command.py" \
     | jq -e '.repository == "example/repro" and .base_branch == "main" and .branch == "feature"' > /dev/null
 
-for command in "gh pr create --repo example/repro -R other/repro" \
-    'gh pr create --repo example/repro --body "$(other)"' \
-    "gh pr create --repo example/repro && other"; do
+for command in "gh pr create --head feature --repo example/repro -R other/repro" \
+    'gh pr create --head feature --repo example/repro --body "$(other)"' \
+    "gh pr create --head feature --repo example/repro && other"; do
     jq -cn --arg cmd "$command" '{command:$cmd}' | python3 "$root/bin/lib/repository-command.py" \
         | jq -e 'has("error")' > /dev/null
 done
 echo "PASS: explicit repository flags and ambiguous forms"
-
-git init -q -b work-branch "$scratch/checkout"
-jq -cn --arg cwd "$scratch/checkout" '{
-    command:"gh pr create --repo example/repro --base main", repository_cwd:$cwd
-}' | python3 "$root/bin/lib/repository-command.py" \
-    | jq -e '.branch == "work-branch" and .base_branch == "main"' > /dev/null
-echo "PASS: bounded Git HEAD evidence uses the harness working directory"
