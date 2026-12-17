@@ -185,6 +185,8 @@ Common mappings include:
 - `write`, `edit`, `multiedit` -> `data.file.write.v1`
 - bundle MCP tools exposed as `serverName__toolName` -> `mcp.tool.execute.v1`
 
+Repository actions retain their exact authority through `functions.` and MCP namespaces. For example, `mcp__github__git.merge` still requires `repo.merge`. An unknown repository verb without an explicit supported action is rejected.
+
 ## Kill switch
 
 - Local passport: set `status` to `suspended` in `~/.openclaw/aport/passport.json`
