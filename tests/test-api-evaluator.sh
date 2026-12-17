@@ -9,10 +9,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export APORT_API_URL="${APORT_API_URL:-https://api.aport.io}"
 unset APORT_AGENT_ID 2> /dev/null || true
 
-PASSPORT_FILE="${APORT_TEST_PASSPORT_FILE:-/tmp/test-passport-api.json}"
-DECISION_FILE="${APORT_TEST_DECISION_FILE:-/tmp/test-decision-api.json}"
+TEST_DIR="$(mktemp -d /tmp/aport-api-evaluator.XXXXXX)"
+PASSPORT_FILE="${APORT_TEST_PASSPORT_FILE:-$TEST_DIR/passport.json}"
+DECISION_FILE="${APORT_TEST_DECISION_FILE:-$TEST_DIR/decision.json}"
+AUDIT_LOG="${APORT_TEST_AUDIT_LOG:-$TEST_DIR/audit.log}"
 export OPENCLAW_PASSPORT_FILE="$PASSPORT_FILE"
 export OPENCLAW_DECISION_FILE="$DECISION_FILE"
+export OPENCLAW_AUDIT_LOG="$AUDIT_LOG"
 
 GUARDRAIL="$SCRIPT_DIR/bin/aport-guardrail-v2.sh"
 GUARDRAIL_MODE="api"
@@ -25,7 +28,7 @@ elif ! curl -sf --connect-timeout 5 "${APORT_API_URL%/}/api/status" > /dev/null 
     exit 0
 fi
 
-trap 'rm -f "$PASSPORT_FILE" "$DECISION_FILE"' EXIT
+trap 'rm -rf "$TEST_DIR"' EXIT
 
 echo ""
 echo "  API evaluator test (mode: $GUARDRAIL_MODE)"

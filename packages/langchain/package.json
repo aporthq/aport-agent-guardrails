@@ -1,6 +1,6 @@
 {
   "name": "@aporthq/aport-agent-guardrails-langchain",
-  "version": "1.0.39",
+  "version": "1.0.40",
   "description": "APort guardrails for LangChain/LangGraph — callback handler",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -21,9 +21,12 @@
   ],
   "author": "APort Technologies Inc.",
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "dependencies": {
-    "@aporthq/aport-agent-guardrails-core": ">=1.0.39",
-    "@langchain/core": "^0.3.0"
+    "@aporthq/aport-agent-guardrails-core": ">=1.0.40",
+    "@langchain/core": "^1.5.6"
   },
   "devDependencies": {
     "@types/jest": "^29.5.0",
