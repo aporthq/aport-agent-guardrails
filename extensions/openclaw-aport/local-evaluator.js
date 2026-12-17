@@ -340,15 +340,24 @@ const REPOSITORY_ACTIONS = new Map([
   ["branch.create", "repo.push"], ["branch.delete", "repo.push"],
 ]);
 
+const REPOSITORY_TOOL_ACTIONS = new Map([
+  ["git.create_pr", "pr.create"],
+  ["git.merge", "pr.merge"],
+  ["git.push", "repo.push"],
+]);
+
+function repositoryToolAction(toolName) {
+  const raw = String(toolName ?? "").trim().toLowerCase().replace(/^functions\./, "");
+  if (!raw) return undefined;
+  const namespacedTool = raw.includes("__") ? raw.split("__").at(-1) : raw;
+  return REPOSITORY_TOOL_ACTIONS.get(namespacedTool);
+}
+
 function repositoryAction(context, toolName) {
   const tool = String(toolName ?? context.tool_name ?? context.toolName ?? context.tool ?? "").toLowerCase();
-  const implied = new Map([
-    ["git.create_pr", "pr.create"],
-    ["git.merge", "pr.merge"],
-    ["git.push", "repo.push"],
-  ]).get(tool.replace(/^functions\./, ""));
+  const implied = repositoryToolAction(tool);
   const explicit = context.action ?? context.operation ?? context.event_type;
-  if (explicit == null) return implied ?? "pr.create";
+  if (explicit == null) return implied ?? (tool ? undefined : "pr.create");
   const action = REPOSITORY_ACTIONS.get(explicit);
   return implied == null || implied === action || (implied === "pr.create" && action === "pr.update")
     ? action

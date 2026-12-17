@@ -8,7 +8,7 @@ For example, the Claude Code hook receives this pre-action payload.
 {"tool_name":"Bash","tool_use_id":"call-example","tool_input":{"command":"gh pr create -R example/repo --base main --head feature --title Change --body Example"}}
 ```
 
-Typed `git.create_pr`, `git.merge` and `git.push` use the repository policy in the evaluator. The repository branch, capability and configured allowlists apply to the corresponding action. Supply changed-file paths when a path allowlist is configured. A configured PR size limit also requires change evidence. The shell adapter currently supplies target metadata only.
+Typed `git.create_pr`, `git.merge` and `git.push` use the repository policy in the evaluator. A `functions.` prefix or an MCP namespace does not weaken that action: for example, `mcp__github__git.merge` still requires `repo.merge`. An unknown repository verb without an explicit supported action is rejected as invalid tool arguments. The repository branch, capability and configured allowlists apply to the corresponding action. Supply changed-file paths when a path allowlist is configured. A configured PR size limit also requires change evidence. The shell adapter currently supplies target metadata only.
 
 Local verification stops PR creation with `max_prs_per_day`, merging with `max_merges_per_day` or required review, and pushes with `daily_repo_pushes`. Zero is a configured limit. An explicit false review flag disables that flag. The local passport presets include daily PR and merge limits, so those operations are blocked until the operator selects a compatible hosted verifier or explicitly changes the saved restrictions. Setup and upgrade preserve the saved settings.
 

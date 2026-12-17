@@ -50,6 +50,8 @@ Local mode is still useful for developer/offline smoke tests, but it cannot inde
 | PR merge | `git.merge` -> `code.repository.merge.v1` | `repo.merge`, allowed repos, base branch, changed paths |
 | Repository push | `git.push` -> `code.repository.merge.v1` | `repo.push`, allowed repos, target branch, changed paths. Free GitHub OIDC passports do not include `repo.push` by default, so direct pushes are detected and denied unless the repo explicitly authorizes them. |
 
+OpenClaw keeps these action requirements when the tool is exposed through `functions.` or an MCP namespace. For example, `mcp__github__git.merge` still requires `repo.merge`. Unknown repository verbs without explicit supported action evidence are denied.
+
 Explicit release publishing uses the same guardrail mapping, but is not part of the first Repository Guard Action workflow:
 
 | Agent/runtime or direct guardrail surface | Tool/policy name | What APort checks |

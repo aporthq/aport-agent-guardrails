@@ -622,6 +622,47 @@ describe("local evaluator", () => {
     assert.strictEqual(mergeToolDecision.allow, false);
     assert.strictEqual(mergeToolDecision.reasons[0].code, "oap.unknown_capability");
 
+    for (const toolName of [
+      "mcp__github__git.merge",
+      "functions.mcp__github__git.merge",
+      "github__git.merge",
+    ]) {
+      const namespacedMergeDecision = evaluateLocalDecision({
+        policyName: "code.repository.merge.v1",
+        toolName,
+        context: {
+          repository: "aporthq/repo",
+          branch: "main",
+          lines_added: 10,
+          lines_removed: 0,
+        },
+        passportFile: passportPath,
+      });
+      assert.strictEqual(namespacedMergeDecision.allow, false, toolName);
+      assert.strictEqual(
+        namespacedMergeDecision.reasons[0].code,
+        "oap.unknown_capability",
+        toolName,
+      );
+    }
+
+    const unknownRepositoryToolDecision = evaluateLocalDecision({
+      policyName: "code.repository.merge.v1",
+      toolName: "git.force_delete",
+      context: {
+        repository: "aporthq/repo",
+        branch: "main",
+        lines_added: 10,
+        lines_removed: 0,
+      },
+      passportFile: passportPath,
+    });
+    assert.strictEqual(unknownRepositoryToolDecision.allow, false);
+    assert.strictEqual(
+      unknownRepositoryToolDecision.reasons[0].code,
+      "oap.invalid_tool_arguments",
+    );
+
     await rm(tempDir, { recursive: true, force: true });
   });
 
@@ -856,6 +897,48 @@ describe("plugin hook contract", () => {
     assert.ok(!denyResult.blockReason.includes("allowUnmappedTools"));
     assert.ok(!Object.prototype.hasOwnProperty.call(denyResult, "reasons"));
 
+    await rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("preserves merge authority for namespaced repository tools", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "aport-openclaw-namespaced-merge-"));
+    const aportDir = path.join(tempDir, "aport");
+    await mkdir(aportDir, { recursive: true });
+    const passportPath = path.join(aportDir, "passport.json");
+    await writeFile(
+      passportPath,
+      JSON.stringify({
+        spec_version: "oap/1.0",
+        status: "active",
+        passport_id: "ap_namespaced_merge",
+        agent_id: "ap_namespaced_merge",
+        owner_id: "owner-1",
+        assurance_level: "L2",
+        capabilities: [{ id: "repo.pr.create" }],
+        limits: {
+          "code.repository.merge": {
+            max_pr_size_kb: 500,
+            allowed_repos: ["aporthq/*"],
+            allowed_base_branches: ["main"],
+          },
+        },
+      }),
+      "utf8",
+    );
+    const beforeToolCall = await registerPlugin({ mode: "local", passportFile: passportPath });
+
+    const result = await beforeToolCall({
+      toolName: "mcp__github__git.merge",
+      params: {
+        repository: "aporthq/repo",
+        branch: "main",
+        lines_added: 10,
+        lines_removed: 0,
+      },
+    });
+
+    assert.strictEqual(result.block, true);
+    assert.match(result.blockReason, /oap\.unknown_capability/);
     await rm(tempDir, { recursive: true, force: true });
   });
 
