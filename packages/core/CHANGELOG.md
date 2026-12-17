@@ -1,5 +1,12 @@
 # @aporthq/aport-agent-guardrails-core
 
+## 1.0.40
+
+### Patch Changes
+
+- Route explicit `gh pr create` and `gh pr new` commands through repository policy checks. Require unambiguous repository and head arguments, preserve configured limits, and fail closed when local verification cannot enforce daily quotas or required-review controls.
+- Update `js-yaml` to the patched 4.3 line so config parsing does not ship the known quadratic-CPU advisories in 4.1.
+
 ## 1.0.39
 
 ### Patch Changes

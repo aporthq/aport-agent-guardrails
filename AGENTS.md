@@ -2,6 +2,40 @@
 
 APort Agent Guardrails is a fail-closed pre-action authorization system. Prefer shared adapters and evaluators over framework-specific forks. Keep local/offline verification intentionally small; stateful or enterprise-grade policy depth belongs in the hosted verifier.
 
+## Release process
+
+Read [`docs/RELEASE.md`](docs/RELEASE.md) before preparing or recovering a
+release. Work from a clean branch based on `origin/staging`; do not use a dirty
+developer checkout or release directly from a feature branch.
+
+1. Confirm every intended behavior change is merged to `staging`, has a
+   Changesets file, and is absent from `main`. Compare the root, all workspace
+   packages, npm, PyPI, the Git tag, and the GitHub Release. A tag or one
+   published ecosystem does not establish a complete release.
+2. Run `npm run version` exactly once. It consumes the pending Changesets entry
+   and then runs the canonical `scripts/sync-version.mjs` owner across npm,
+   Python, plugin manifests, lockfiles, runtime metadata, the changelog and
+   release docs. Run `npm run sync-version` again and require a clean diff from
+   that second run.
+3. Build, test, inspect the actual npm/Python/enterprise artifacts, and generate
+   the versioned sanitized record described in `docs/RELEASE.md`. Skipping the
+   optional pre-push wrapper never skips these release gates or CI.
+4. Merge the release-preparation PR to `staging`, then promote `staging` to
+   `main`. The version change on `main` dispatches `.github/workflows/release.yml`;
+   do not create a tag or publish packages from the preparation branch.
+5. Verify all eight published npm packages, all three PyPI distributions, the
+   annotated `vX.Y.Z` tag, enterprise assets, and the GitHub Release. If a
+   release is partial, repair the credential or workflow and dispatch the same
+   version from `main`. Never bump again merely to conceal a failed publication.
+
+`NPM_TOKEN` must be authorized for the `@aporthq` packages and `PYPI_TOKEN` (or
+trusted publishing) for the three Python projects. Treat registry `404` during
+`npm publish` as an authentication/organization-authority failure until proven
+otherwise; package absence alone is not the diagnosis. Direct-publish npm
+tokens that bypass 2FA are temporary recovery credentials. Move the release
+workflow to npm Trusted Publishing before npm disables those tokens in January
+2027; never lengthen a bypass token to avoid that migration.
+
 ## Code Review Rules
 
 ### Harness Enforcement

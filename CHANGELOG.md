@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.40] - 2026-12-17
+
 - Route explicit `gh pr create` and `gh pr new` calls through shell and repository policy checks. Require `--repo` and `--head` to avoid ambiguous targets and implicit pushes or forks. Local verification denies repository actions with applicable daily quotas or required-review settings and preserves the saved limits. Hosted quota accounting requires a qualified verifier.
+- Update the shipped YAML parser and LangChain runtime to versions that resolve the production dependency advisories present in the 1.0.39 dependency graph. The Node LangChain callback now requires Node 20 or newer; the setup CLI remains on Node 18 or newer.
 
 ## [1.0.39] - 2026-12-11
 
