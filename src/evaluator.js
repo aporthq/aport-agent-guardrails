@@ -160,6 +160,10 @@ async function evaluatePolicy(policyPack, passport, context, options = {}) {
       throw new Error("Invalid decision response: missing required fields");
     }
 
+    if (packId === "code.repository.merge.v1" && decision.policy_id !== packId) {
+      throw new Error("Hosted verifier did not return a repository policy decision");
+    }
+
     return decision;
   } catch (error) {
     return {
@@ -172,7 +176,9 @@ async function evaluatePolicy(policyPack, passport, context, options = {}) {
       reasons: [
         {
           code: "oap.evaluation_error",
-          message: error.message || "Policy evaluation failed",
+          message: packId === "code.repository.merge.v1"
+            ? "Hosted repository verification is unavailable or returned an invalid decision"
+            : error.message || "Policy evaluation failed",
         },
       ],
       issued_at: new Date().toISOString(),

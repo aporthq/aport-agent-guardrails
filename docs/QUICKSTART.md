@@ -1,4 +1,6 @@
 # Quick Start Guide
+
+See [Repository action limits](operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
 **Get started with APort Repository Guard and runtime guardrails in one command**
 
 ---

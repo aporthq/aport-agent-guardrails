@@ -1,5 +1,7 @@
 # Verification methods: Local vs API
 
+The agent hooks have a separate pre-action repository policy and mode-specific limits. See [Repository action limits](operations/repository-action-limits.md).
+
 This doc compares how policy is evaluated in **local mode** (bash guardrail script) vs **API mode** (APort cloud or self-hosted agent-passport hosted verifier). It also summarizes the four ways you can run the guardrail (standalone bash, standalone API, plugin + local, plugin + API).
 
 ---

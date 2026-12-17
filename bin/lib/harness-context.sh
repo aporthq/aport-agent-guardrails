@@ -997,6 +997,10 @@ aport_hook_context_from_payload() {
           )
         }
         + (if $command_timeout == null then {} else {timeout: $command_timeout} end)
+        + (([.tool_call_id, .toolCallId, .tool_use_id, .toolUseId]
+            | map(select(. != null)) | unique) as $call_ids
+            | if ($call_ids | length) == 1 and ($call_ids[0] | type == "string" and length <= 512)
+              then {repository_call_id: $call_ids[0]} else {} end)
         + (((.shell // $ti.shell // "") | tostring) as $sh | if $sh == "" then {} else {shell: $sh} end))
       elif $kind == "file_read" then
         {

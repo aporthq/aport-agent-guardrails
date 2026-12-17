@@ -1,5 +1,7 @@
 # APort Agent Guardrail - Goose
 
+See [Repository action limits](../operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 **Status:** Beta command-hook harness. This integration ships through the
 APort guardrails package, enforces Goose `PreToolUse` events before supported
 tools run, and keeps APort state outside the Goose plugin directory.

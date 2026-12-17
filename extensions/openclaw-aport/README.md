@@ -130,6 +130,8 @@ The plugin keeps the existing OpenClaw-specific tool mappings. Common examples:
 - `write`, `edit`, `multiedit` -> `data.file.write.v1`
 - bundle MCP tools exposed as `serverName__toolName` -> `mcp.tool.execute.v1`
 
+Repository actions retain their exact authority through `functions.` and MCP namespaces. For example, `mcp__github__git.merge` still requires `repo.merge`. An unknown repository verb without an explicit supported action is rejected.
+
 Unmapped tools are blocked by default. Set `allowUnmappedTools: true` only when you intentionally want the previous compatibility behavior for trusted custom skills and unmapped tools.
 
 `enforcementMode: warn` is available for conservative report-only rollout. It records completed policy denials but lets OpenClaw continue; unmapped tools, decision-integrity failures, and evaluator errors still block when `failClosed` is true. Use `enforcementMode: observe` only for adoption-first rollout: it allows policy denials and APort mapping/runtime/API failures with warnings while you tune passports and mappings. Default `enforce` blocks denied actions.

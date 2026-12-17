@@ -168,7 +168,7 @@ function hasRequiredCapabilities(passport, policyId) {
 }
 
 function getLimits(passport, policyId) {
-  const limits = passport && typeof passport.limits === "object" ? passport.limits : {};
+  const limits = passport?.limits && typeof passport.limits === "object" ? passport.limits : {};
   const policyBase = policyId.replace(/\.v\d+$/, "");
   if (policyId === "messaging.message.send.v1") {
     return limits["messaging.message.send"] || {
@@ -190,6 +190,9 @@ function getLimits(passport, policyId) {
       allowed_tools: limits.allowed_tools,
       allowed_tool_prefixes: limits.allowed_tool_prefixes,
     };
+  }
+  if (policyId === "code.repository.merge.v1") {
+    return { ...passport, ...limits, ...limits.repo, ...limits[policyId], ...limits[policyBase] };
   }
   return limits[policyBase] || {};
 }
@@ -329,25 +332,36 @@ function meetsMinimumAssurance(actual, required) {
   return assuranceRank(actual || "L0") >= assuranceRank(required);
 }
 
-function repositoryAction(context, toolName) {
-  const raw = String(
-    toolName ??
-      context.tool_name ??
-      context.toolName ??
-      context.tool ??
-      context.action ??
-      context.operation ??
-      context.event_type ??
-      "",
-  ).toLowerCase();
-  if (raw.includes("merge")) return "repo.merge";
-  if (raw.includes("push")) return "repo.push";
-  if (raw.includes("create") || raw.includes("open") || raw.includes("update")) return "repo.pr.create";
-  return "repo.pr.create";
+const REPOSITORY_ACTIONS = new Map([
+  ["pr.create", "pr.create"], ["pull_request.create", "pr.create"],
+  ["pr.update", "pr.update"], ["pull_request.update", "pr.update"],
+  ["pr.merge", "pr.merge"], ["pr.merged", "pr.merge"], ["repo.merge", "pr.merge"],
+  ["repo.push", "repo.push"], ["push", "repo.push"],
+  ["branch.create", "repo.push"], ["branch.delete", "repo.push"],
+]);
+
+const REPOSITORY_TOOL_ACTIONS = new Map([
+  ["git.create_pr", "pr.create"],
+  ["git.merge", "pr.merge"],
+  ["git.push", "repo.push"],
+]);
+
+function repositoryToolAction(toolName) {
+  const raw = String(toolName ?? "").trim().toLowerCase().replace(/^functions\./, "");
+  if (!raw) return undefined;
+  const namespacedTool = raw.includes("__") ? raw.split("__").at(-1) : raw;
+  return REPOSITORY_TOOL_ACTIONS.get(namespacedTool);
 }
 
-function requiredRepoCapability(context, toolName) {
-  return repositoryAction(context, toolName) === "repo.merge" ? "repo.merge" : "repo.pr.create";
+function repositoryAction(context, toolName) {
+  const tool = String(toolName ?? context.tool_name ?? context.toolName ?? context.tool ?? "").toLowerCase();
+  const implied = repositoryToolAction(tool);
+  const explicit = context.action ?? context.operation ?? context.event_type;
+  if (explicit == null) return implied ?? (tool ? undefined : "pr.create");
+  const action = REPOSITORY_ACTIONS.get(explicit);
+  return implied == null || implied === action || (implied === "pr.create" && action === "pr.update")
+    ? action
+    : undefined;
 }
 
 function isSensitiveReleaseFile(filePath) {
@@ -455,44 +469,83 @@ export function evaluateLocalDecision({ policyName, toolName, context, passportF
   const limits = getLimits(passport, policyName);
 
   if (policyName === "code.repository.merge.v1") {
-    const requiredCapability = requiredRepoCapability(context, toolName);
+    const action = repositoryAction(context, toolName);
+    if (!action || (context.repo != null && context.repository != null && context.repo !== context.repository)) {
+      return makeDeny(params, "oap.invalid_tool_arguments", "Invalid or conflicting repository action evidence");
+    }
+    const requiredCapability = action === "repo.push" ? "repo.push" :
+      action === "pr.merge" ? "repo.merge" : "repo.pr.create";
     if (!hasCapability(passport, requiredCapability)) {
       return makeDeny(params, "oap.unknown_capability", `Missing required capability: ${requiredCapability}`);
     }
 
-    const maxSizeKb = Number(limits.max_pr_size_kb ?? 500);
-    const linesAdded = Number(context.lines_added ?? context.additions ?? 0);
-    const linesRemoved = Number(context.lines_removed ?? context.deletions ?? 0);
-    const totalLines =
-      (Number.isFinite(linesAdded) ? linesAdded : 0) +
-      (Number.isFinite(linesRemoved) ? linesRemoved : 0);
-    if (totalLines > 0) {
-      const estimatedSizeKb = Math.ceil(totalLines / 10);
-      if (estimatedSizeKb > maxSizeKb) {
-        return makeDeny(params, "oap.limit_exceeded", `PR size exceeds limit: ${estimatedSizeKb}KB > ${maxSizeKb}KB (${totalLines} lines)`);
-      }
-    } else {
-      const filesChanged = Array.isArray(context.files_changed)
-        ? context.files_changed.length
-        : Number(context.files_changed ?? context.files ?? 0);
-      if (Number.isFinite(filesChanged) && filesChanged > maxSizeKb) {
-        return makeDeny(params, "oap.limit_exceeded", `PR file count ${filesChanged} exceeds fallback limit of ${maxSizeKb}`);
-      }
+    const scopes = [passport, passport.limits, passport.limits?.repo, passport.limits?.[policyName],
+      passport.limits?.["code.repository.merge"]];
+    const keys = {
+      "pr.create": ["max_prs_per_day"],
+      "pr.update": [],
+      "pr.merge": ["max_merges_per_day", "require_review", "requires_review"],
+      "repo.push": ["daily_repo_pushes"],
+    }[action];
+    const unsupported = keys.filter((key) => scopes.some((scope) =>
+      scope?.[key] != null && (!key.endsWith("review") || scope[key] !== false)));
+    if (unsupported.length) {
+      return makeDeny(params, "oap.unsupported_limit",
+        `Local repository verification cannot enforce ${unsupported.join(", ")}; configure a compatible hosted verifier`);
     }
 
-    const repo = String(context.repo ?? context.repository ?? "");
+    const validList = (value) => value == null ||
+      (Array.isArray(value) && value.every((entry) => typeof entry === "string" && entry.length > 0));
+    if (![limits.allowed_repos, limits.allowed_base_branches, limits.allowed_paths, limits.path_allowlist].every(validList)) {
+      return makeDeny(params, "oap.invalid_limit", "Repository allowlists must contain strings");
+    }
+    const maxSizeKb = limits.max_pr_size_kb ?? 500;
+    const linesAdded = context.lines_added ?? context.additions;
+    const linesRemoved = context.lines_removed ?? context.deletions;
+    const files = context.files_changed ?? context.files;
+    const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0;
+    if (!nonnegative(maxSizeKb)) {
+      return makeDeny(params, "oap.invalid_limit", "max_pr_size_kb must be a nonnegative integer");
+    }
+    if ([linesAdded, linesRemoved].some((value) => value != null && !nonnegative(value)) ||
+        (files != null && !Array.isArray(files) && !nonnegative(files))) {
+      return makeDeny(params, "oap.invalid_tool_arguments", "Invalid repository change evidence");
+    }
+    if (limits.max_pr_size_kb != null && (action === "pr.create" || action === "pr.update") &&
+        files == null && (linesAdded == null || linesRemoved == null)) {
+      return makeDeny(params, "oap.missing_required_context",
+        "Repository policy requires changed-file or line-count evidence for max_pr_size_kb");
+    }
+    const totalLines = (linesAdded ?? 0) + (linesRemoved ?? 0);
+    const estimatedSize = totalLines > 0 ? Math.ceil(totalLines / 10) :
+      Array.isArray(files) ? files.length : (files ?? 0);
+    if (estimatedSize > maxSizeKb) {
+      return makeDeny(params, "oap.limit_exceeded", "PR size estimate exceeds max_pr_size_kb");
+    }
+
+    const repo = context.repo ?? context.repository ?? "";
+    if (!repo && hasRestrictiveList(limits.allowed_repos)) {
+      return makeDeny(params, "oap.missing_required_context", "Repository policy requires repository evidence");
+    }
     if (!repoAllowedByList(repo, limits.allowed_repos)) {
       return makeDeny(params, "oap.repo_not_allowed", `Repository '${repo}' is not in allowed list`);
     }
 
-    const branch = repositoryAction(context, toolName) === "repo.push"
+    const branch = action === "repo.push"
       ? String(context.branch ?? "")
       : String(context.base_branch ?? context.branch ?? "");
+    if (!branch && hasRestrictiveList(limits.allowed_base_branches)) {
+      return makeDeny(params, "oap.missing_required_context", "Repository policy requires target branch evidence");
+    }
     if (!allowByList(branch, limits.allowed_base_branches, matchesSimpleGlob)) {
       return makeDeny(params, "oap.branch_not_allowed", `Branch '${branch}' is not in allowed list`);
     }
 
-    const allowedPaths = Array.isArray(limits.allowed_paths) ? limits.allowed_paths : [];
+    if (limits.allowed_paths != null && limits.path_allowlist != null &&
+        JSON.stringify(limits.allowed_paths) !== JSON.stringify(limits.path_allowlist)) {
+      return makeDeny(params, "oap.invalid_limit", "Repository path allowlist settings conflict");
+    }
+    const allowedPaths = limits.allowed_paths ?? limits.path_allowlist ?? [];
     if (hasRestrictiveList(allowedPaths)) {
       const changedPaths = changedFilePaths(context);
       if (changedPaths.length === 0) {

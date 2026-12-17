@@ -1,5 +1,7 @@
 <div align="center">
 
+See [Repository action limits](docs/operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 # <img src="https://aport.io/logo.svg" alt="APort logo" width="31" /> APort Agent Guardrails
 
 [![npm](https://img.shields.io/npm/v/@aporthq/aport-agent-guardrails.svg)](https://www.npmjs.com/package/@aporthq/aport-agent-guardrails)
@@ -183,7 +185,7 @@ Install via `npx @aporthq/aport-agent-guardrails <framework>` (or choose when pr
 
 ## 🚀 Quick Start
 
-**Prerequisites:** For the setup wizard you need **Node 18+** (or use the Python CLI below). **`jq` is required** by the Claude Code, Cursor, Codex, Gemini CLI and Goose hooks and by the local evaluator: if `jq` is missing, the hook denies every tool call (`APort: jq is required`) in enforce, warn and observe modes because it cannot safely parse or evaluate the payload. Install `jq` before setup (`brew install jq` or `apt install jq`). Audit entries also require **`python3` on the PATH used by the host** so logs can be appended without following symlinks; without it, APort denies with `oap.missing_dependency` instead of allowing without an audit record. No clone required.
+**Prerequisites:** For the setup wizard you need **Node 18+** (or use the Python CLI below). The Node LangChain callback requires **Node 20+**; the Python callback does not. **`jq` is required** by the Claude Code, Cursor, Codex, Gemini CLI and Goose hooks and by the local evaluator: if `jq` is missing, the hook denies every tool call (`APort: jq is required`) in enforce, warn and observe modes because it cannot safely parse or evaluate the payload. Install `jq` before setup (`brew install jq` or `apt install jq`). Audit entries also require **`python3` on the PATH used by the host** so logs can be appended without following symlinks; without it, APort denies with `oap.missing_dependency` instead of allowing without an audit record. No clone required.
 
 **1. Run the setup** — For repositories, generate the GitHub Action. For local runtimes, choose your framework when prompted (or pass it). Same public npm package.
 

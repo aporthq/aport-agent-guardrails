@@ -736,6 +736,9 @@ echo "  🔐 Capabilities:"
 echo ""
 echo "  📝 Next steps:"
 echo "    • Review limits:  vim $PASSPORT_FILE"
+if [[ "$pr_cap" =~ ^[yY]$ ]]; then
+    echo "    • The preset includes daily PR and merge limits. Affected operations are denied in local mode. Configure a compatible hosted verifier to use these limits."
+fi
 echo "    • Test guardrail: aport-guardrail.sh system.command.execute '{\"command\":\"node --version\"}'; echo \"Exit: \$? (0=ALLOW, 1=DENY)\""
 echo "    • View status:    aport-status.sh"
 echo ""

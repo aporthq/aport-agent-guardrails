@@ -32,6 +32,10 @@ aport-langchain setup
 
 **Node**
 
+The Node callback requires Node 20 or newer. The setup CLI remains compatible
+with Node 18 or newer, and the Python callback is unaffected by this Node
+requirement.
+
 ```bash
 npx @aporthq/aport-agent-guardrails langchain   # wizard + config
 npm install @aporthq/aport-agent-guardrails-langchain   # callback handler (depends on -core)

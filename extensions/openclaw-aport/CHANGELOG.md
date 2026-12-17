@@ -1,5 +1,11 @@
 # Changelog - APort OpenClaw Plugin
 
+## 1.0.40
+
+### Patch Changes
+
+- Preserve repository action authority through `functions.` and MCP tool namespaces. Namespaced merge tools require `repo.merge`; unknown repository verbs without explicit supported action evidence fail closed.
+
 ## 1.0.39
 
 ### Patch Changes

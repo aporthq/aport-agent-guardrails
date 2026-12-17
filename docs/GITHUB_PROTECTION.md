@@ -1,5 +1,7 @@
 # GitHub Protection
 
+The agent hooks have a separate pre-action repository policy and mode-specific limits. See [Repository action limits](operations/repository-action-limits.md).
+
 APort protects GitHub work by verifying repository activity against an OAP passport and recording an OAP decision. The same hosted verifier used by Claude Code, Cursor, OpenClaw, and other agent runtimes evaluates GitHub policy packs and records decisions.
 
 Use this when you want report-only evidence first, then blocking controls for higher-risk repository workflows such as protected-branch updates and automation run by coding agents. Release and package-publish policy checks are supported by the guardrail/verifier mapping, but the current Repository Guard Action is the `code.repository.merge.v1` slice.
@@ -47,6 +49,8 @@ Local mode is still useful for developer/offline smoke tests, but it cannot inde
 | PR create/update | `git.create_pr` -> `code.repository.merge.v1` | `repo.pr.create`, allowed repos, base branch, changed paths, PR size |
 | PR merge | `git.merge` -> `code.repository.merge.v1` | `repo.merge`, allowed repos, base branch, changed paths |
 | Repository push | `git.push` -> `code.repository.merge.v1` | `repo.push`, allowed repos, target branch, changed paths. Free GitHub OIDC passports do not include `repo.push` by default, so direct pushes are detected and denied unless the repo explicitly authorizes them. |
+
+OpenClaw keeps these action requirements when the tool is exposed through `functions.` or an MCP namespace. For example, `mcp__github__git.merge` still requires `repo.merge`. Unknown repository verbs without explicit supported action evidence are denied.
 
 Explicit release publishing uses the same guardrail mapping, but is not part of the first Repository Guard Action workflow:
 

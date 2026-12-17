@@ -1,5 +1,13 @@
 # @aporthq/aport-agent-guardrails-langchain
 
+## 1.0.40
+
+### Patch Changes
+
+- Updated dependencies
+  - @aporthq/aport-agent-guardrails-core@1.0.40
+- Move the Node callback adapter to `@langchain/core` 1.5.6 or newer and Node 20 or newer, removing the vulnerable LangSmith, UUID, and Zod dependency chain retained by the 0.3 release line.
+
 ## 1.0.39
 
 ### Patch Changes

@@ -117,6 +117,13 @@ files=("$TEST_ROOT"/verified/aport/installation-v1-*.json)
 }
 jq -e 'keys == ["installation_id", "reporter_token"] and .installation_id == "ai_fixture"' "${files[0]}" > /dev/null
 grep -q 'reporting connection is unverified' "$TEST_ROOT/verified.log"
+if grep -q 'air1\.' "$TEST_ROOT/verified.log"; then
+    echo 'FAIL: setup logged reporter credential' >&2
+    exit 1
+fi
+# Verify reuse before subsequent setup cases can consume the report's TTL.
+run_setup verified 1 1 ''
+grep -q 'Reporting connection: unverified' "$TEST_ROOT/verified.log"
 for enforcement in warn observe; do
     name="mode-$enforcement"
     mkdir -p "$TEST_ROOT/$name"
@@ -149,12 +156,6 @@ for passport_id in apt_fixture agt_inst_fixture agt_tmpl_fixture; do
     run_setup "format-$passport_id" 1 1 '' "$passport_id"
     grep -q 'Reporting connection: unverified' "$TEST_ROOT/format-$passport_id.log"
 done
-if grep -q 'air1\.' "$TEST_ROOT/verified.log"; then
-    echo 'FAIL: setup logged reporter credential' >&2
-    exit 1
-fi
-run_setup verified 1 1 ''
-grep -q 'Reporting connection: unverified' "$TEST_ROOT/verified.log"
 run_setup no-handoff 1 1 ''
 grep -q 'Reporting connection: not configured' "$TEST_ROOT/no-handoff.log"
 run_setup disabled 1 1 "$TEST_ROOT/handoff.json" ap_fixture 1

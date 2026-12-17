@@ -25,6 +25,7 @@ file bin/lib/passport-reuse.sh
 file bin/lib/quick-hosted.sh
 file bin/lib/tool-mapping.sh
 file bin/lib/validation.sh
+file bin/lib/repository-command.py
 file python/aport_guardrails/core/tool-pack-mapping.json
 file src/evaluator.js
 file src/installation-reporting/contract.js

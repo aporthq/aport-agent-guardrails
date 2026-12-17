@@ -20,8 +20,6 @@
   ],
   "limits": {
     "code.repository.merge": {
-      "max_prs_per_day": 10,
-      "max_merges_per_day": 5,
       "max_pr_size_kb": 500,
       "allowed_repos": ["*"],
       "allowed_base_branches": ["*"],

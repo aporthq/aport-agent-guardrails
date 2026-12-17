@@ -1,5 +1,7 @@
 # APort Guardrails — OpenClaw
 
+See [Repository action limits](../operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 APort integrates with the current public OpenClaw release as a plugin. The plugin registers `before_tool_call` and blocks disallowed tools before execution. No OpenClaw core patch or native guardrail-provider merge is required.
 
 ## Quick start
@@ -182,6 +184,8 @@ Common mappings include:
 - `read`, `view`, `glob` -> `data.file.read.v1`
 - `write`, `edit`, `multiedit` -> `data.file.write.v1`
 - bundle MCP tools exposed as `serverName__toolName` -> `mcp.tool.execute.v1`
+
+Repository actions retain their exact authority through `functions.` and MCP namespaces. For example, `mcp__github__git.merge` still requires `repo.merge`. An unknown repository verb without an explicit supported action is rejected.
 
 ## Kill switch
 

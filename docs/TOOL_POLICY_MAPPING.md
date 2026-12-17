@@ -1,5 +1,7 @@
 # Tool → policy pack mapping
 
+See [Repository action limits](operations/repository-action-limits.md) for the repository mutations these guardrails can evaluate, how local mode handles configured quotas, and the evidence needed for hosted verification.
+
 The shell/API guardrail entrypoints invoke the guardrail with a **tool name** and **context JSON**. The guardrail maps the tool name to a **policy pack** in `external/aport-policies/` and evaluates the request against that policy and the passport.
 
 This mapping is implemented in `bin/aport-guardrail-api.sh` and
@@ -28,6 +30,8 @@ plugin has its own host-specific mapping in
 | `payment.refund`, `payment.*`, `finance.payment.refund` | `finance.payment.refund.v1` | `external/aport-policies/finance.payment.refund.v1/` |
 | `payment.charge`, `finance.payment.charge` | `finance.payment.charge.v1` | `external/aport-policies/finance.payment.charge.v1/` |
 | `database.write`, `database.*`, `data.export` | `data.export.create.v1` | `external/aport-policies/data.export.create.v1/` |
+
+For the OpenClaw local evaluator, `functions.` and MCP namespaces preserve the exact supported repository verb. A namespaced `git.merge` requires `repo.merge`; an unknown `git.*` verb without explicit supported action evidence is denied as invalid tool arguments.
 
 **Unknown tool:** In the **bash/API guardrail script**, an unknown tool name results in deny (exit 1). In the **OpenClaw plugin**, unmapped tools are **blocked** by default. Set `allowUnmappedTools: true` only when explicitly rolling out trusted custom skills and accepting that unmapped tools bypass policy checks.
 
