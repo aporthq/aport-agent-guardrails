@@ -1,0 +1,519 @@
+{
+  "record_schema": "aport-release-verification/v1",
+  "candidate_version": "1.0.40",
+  "prepared_from": {
+    "source_revision": "320d2b6782e05ac528b0c76799330ab425994c23",
+    "base_branch": "staging",
+    "submodules": {
+      "external/aport-policies": "9d150a07f7b0ff6e24a78547219608279c79a973",
+      "external/aport-spec": "8d35035566ff5a757e1b233cce9a094393618a20"
+    }
+  },
+  "release_preparation": {
+    "version_command": "npm run version",
+    "sync_owner": "scripts/sync-version.mjs",
+    "idempotent_resync": true,
+    "published": false,
+    "tags_created": false,
+    "release_workflow_dispatched": false
+  },
+  "contract": {
+    "baseline_revision": "6425f967f928f66202cc33489c350d1b99952dc0",
+    "digests": {
+      "handoff schema": "8698089f04abf76a797a9a2c45308798600de22637ecce6efcee36ae1759c815",
+      "server contract.ts": "6f9c8cc5848e05950728a4a08dc37795ff9affc192540ade70d2418372a40e23",
+      "server api.ts": "eed0448380d43eb56d02717159ce69543453a9be6b5432da9a7e135014668491",
+      "OpenAPI": "775903af487a8f80eeaf27b216c237fefb7232742a591ddebbd4e8c16a041976"
+    },
+    "owner": "src/installation-reporting/contract.js"
+  },
+  "reporter_source": {
+    "directory": "src/installation-reporting",
+    "file_count": 10,
+    "sha256": {
+      "bind-openclaw.js": "e8164e967cccf9b486cd08d4def83d331ce47995a4e431d9417060cd068c3354",
+      "binding.js": "3aca6adc2bd5d7185487d8d3c40ec738c515427e972b99c3eda88072cce07b54",
+      "cli.js": "508b2848889a86b2a6e11faec600f05bfaabb7a893b7e0133ac0dde3e3eaaaca",
+      "contract.js": "b0223c55e26b5907a6b67f219adef0b0ead704cda34d0a5da7b3e8a0d0085be1",
+      "reporter.js": "7fa32d4ffd32d9f14810306c33a4c0e568bbba0bd5c3fb245032e72e43eba3c7",
+      "runtime.js": "9be5314743625adeca142d759e7470620396aeb85fc29a8380df2fc4af728816",
+      "spool.js": "c3cb423110f5e0d820a70f757823081c6f9d39de6587d9391c829c9a234db391",
+      "status-openclaw.js": "da26b461d440275080e12efd1189080a413cda842bb93a452b4408776f564723",
+      "transport.js": "8d6fecf65f4aa6258bce1322fc6ad3a41724ae4efae49fc31a5636999449a047",
+      "worker.js": "fcabfa5d15e607ce7fd539cfc515b820fda8831c906beaa9d1d1406ddff53bb0"
+    }
+  },
+  "artifacts": {
+    "npm": [
+      {
+        "package": "@aporthq/agent-guardrails",
+        "version": "1.0.40",
+        "filename": "aporthq-agent-guardrails-1.0.40.tgz",
+        "sha256": "964e40d0ecf08b26b1e886ad9344928b536d853ed988ffdd2754edf0f8354a7a",
+        "total_entries": 4,
+        "reporter_file_count": 0,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "@aporthq/aport-agent-guardrails",
+        "version": "1.0.40",
+        "filename": "aporthq-aport-agent-guardrails-1.0.40.tgz",
+        "sha256": "c0da79f4f2681b62a926c7cf0ce04b975ba6107550b44fff52ee91438f7df472",
+        "total_entries": 318,
+        "reporter_file_count": 20,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "@aporthq/aport-agent-guardrails-claude-code",
+        "version": "1.0.40",
+        "filename": "aporthq-aport-agent-guardrails-claude-code-1.0.40.tgz",
+        "sha256": "acce93bad1191ed8773fe89f31d579d6347b78bb5a8d67ab6c29030141a859be",
+        "total_entries": 10,
+        "reporter_file_count": 0,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "@aporthq/aport-agent-guardrails-core",
+        "version": "1.0.40",
+        "filename": "aporthq-aport-agent-guardrails-core-1.0.40.tgz",
+        "sha256": "046e32a43a7944e7555198a3b4430a56853cba0d79ef9196265f8c34f5b1e861",
+        "total_entries": 114,
+        "reporter_file_count": 10,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "@aporthq/aport-agent-guardrails-crewai",
+        "version": "1.0.40",
+        "filename": "aporthq-aport-agent-guardrails-crewai-1.0.40.tgz",
+        "sha256": "16c3bad535a61cb36ed1d65e58f11941e9339fea3a3ec8e5713e720b22dc8de5",
+        "total_entries": 10,
+        "reporter_file_count": 0,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "@aporthq/aport-agent-guardrails-cursor",
+        "version": "1.0.40",
+        "filename": "aporthq-aport-agent-guardrails-cursor-1.0.40.tgz",
+        "sha256": "7c46e6d4fbc28f859a9757fd900ecfb1cb8419b831a67a4c388bbf7acd09567c",
+        "total_entries": 7,
+        "reporter_file_count": 0,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "@aporthq/aport-agent-guardrails-langchain",
+        "version": "1.0.40",
+        "filename": "aporthq-aport-agent-guardrails-langchain-1.0.40.tgz",
+        "sha256": "ba97e30e92443e42528d700eaecd1a664398462292900ff3a8b574eeffb58495",
+        "total_entries": 13,
+        "reporter_file_count": 0,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "@aporthq/aport-agent-guardrails-n8n",
+        "version": "1.0.40",
+        "filename": "aporthq-aport-agent-guardrails-n8n-1.0.40.tgz",
+        "sha256": "7f08b1f8c9f59e847608ab32418c09e0cfd63f0fd361942d7cf6fc23a6838334",
+        "total_entries": 7,
+        "reporter_file_count": 0,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "@aporthq/openclaw-aport",
+        "version": "1.0.40",
+        "filename": "aporthq-openclaw-aport-1.0.40.tgz",
+        "sha256": "f822cec1b99c6b00f09aa589c25b241a8d4f43dfa68e551ef7077d0f1041640c",
+        "total_entries": 23,
+        "reporter_file_count": 10,
+        "reporter_bytes_match_source": true
+      }
+    ],
+    "python_wheels": [
+      {
+        "package": "aport-agent-guardrails",
+        "version": "1.0.40",
+        "filename": "aport_agent_guardrails-1.0.40-py3-none-any.whl",
+        "sha256": "0500bb14d033f0e2e1937c54abdcded053b1857cfec1fa4763fabbbbc8d13551",
+        "total_entries": 166,
+        "reporter_file_count": 10,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "aport-agent-guardrails-langchain",
+        "version": "1.0.40",
+        "filename": "aport_agent_guardrails_langchain-1.0.40-py3-none-any.whl",
+        "sha256": "63a5143dadbb5621a3836a1f33f94baedfdf98fa2bc63f6bd0eed0b4bb6c5a30",
+        "total_entries": 8,
+        "reporter_file_count": 0,
+        "reporter_bytes_match_source": true
+      },
+      {
+        "package": "aport-agent-guardrails-crewai",
+        "version": "1.0.40",
+        "filename": "aport_agent_guardrails_crewai-1.0.40-py3-none-any.whl",
+        "sha256": "2b45e3631f6bb525b0872503f66136f72f56b259b33a4642040001a1c5dd1dc1",
+        "total_entries": 9,
+        "reporter_file_count": 0,
+        "reporter_bytes_match_source": true
+      }
+    ],
+    "enterprise_bundle": {
+      "version": "1.0.40",
+      "manifest_version": "1.0.40",
+      "file_count": 27,
+      "files": [
+        {
+          "filename": "aport-device-core.mjs",
+          "sha256": "22e04393b96008748e76f87bba3cdef7e964e19acd236044171be2616a784c42"
+        },
+        {
+          "filename": "aport-device-core.mjs.sha256",
+          "sha256": "255b788e0a5059425ef9b1230ec7234eb5794d2b60c104b71bef4e2db64077a9"
+        },
+        {
+          "filename": "aport-device-deploy.bundled.ps1",
+          "sha256": "2ddd1a5ebd71e54c80ab549a20612e7dfcad47d3788a218d3a40d67fb6db7c52"
+        },
+        {
+          "filename": "aport-device-deploy.bundled.ps1.sha256",
+          "sha256": "874b46ca0403351af1ef79df22a13455b611294635315cd5a8f72cfbdd2b4dac"
+        },
+        {
+          "filename": "aport-device-deploy.bundled.ps1.version",
+          "sha256": "1c6b28c726b741d48e1f9442fd25418de4e42c49e3184e8462cd9fe8eabf4cb0"
+        },
+        {
+          "filename": "aport-device-deploy.bundled.sh",
+          "sha256": "ac79465216c420f4344f6be2847a5f057ae8110ad0ce028e95a7d05da0812ae4"
+        },
+        {
+          "filename": "aport-device-deploy.bundled.sh.sha256",
+          "sha256": "a634c29d7784b9ba2971226577dfc228eaa1b555c6601a8fc3b2db7374855b96"
+        },
+        {
+          "filename": "aport-device-deploy.ps1",
+          "sha256": "daa84b97525f5502c42b438a97b099ef691d5073c2fe96437ec8fbe2d90404d1"
+        },
+        {
+          "filename": "aport-device-deploy.ps1.sha256",
+          "sha256": "12b11f90b43cac093625d08b521e1aba63e5eedc03e77fab5237522db0a8256a"
+        },
+        {
+          "filename": "aport-device-deploy.ps1.version",
+          "sha256": "1c6b28c726b741d48e1f9442fd25418de4e42c49e3184e8462cd9fe8eabf4cb0"
+        },
+        {
+          "filename": "aport-device-enforce.bundled.ps1",
+          "sha256": "9400ccf5f71eaf3e6d5aebf7ee64595a14e74b39c9799946c331139e1010f839"
+        },
+        {
+          "filename": "aport-device-enforce.bundled.ps1.sha256",
+          "sha256": "b28a6c4dc464a4565f3d9f0b68eb9eb92dea346e86b76ae8d05b5667215e34e5"
+        },
+        {
+          "filename": "aport-device-enforce.bundled.ps1.version",
+          "sha256": "1c6b28c726b741d48e1f9442fd25418de4e42c49e3184e8462cd9fe8eabf4cb0"
+        },
+        {
+          "filename": "aport-device-enforce.bundled.sh",
+          "sha256": "e1a5ed1c7bb3165e6eb430422521a38a96557eed81ce32a77004791d5121dcca"
+        },
+        {
+          "filename": "aport-device-enforce.bundled.sh.sha256",
+          "sha256": "28841f4926eb96385fd4de46ce175b16919169ec210a58d9d2716a03414dc999"
+        },
+        {
+          "filename": "aport-device-enforce.ps1",
+          "sha256": "f412bf3bc22d208a04a77203943b0f35d4e3e6ade2164ba15e9d2d79322e8f5a"
+        },
+        {
+          "filename": "aport-device-enforce.ps1.sha256",
+          "sha256": "b869923dee0b15de7686d4f99d46f72909c482da14684a387383faaa9cf60175"
+        },
+        {
+          "filename": "aport-device-enforce.ps1.version",
+          "sha256": "1c6b28c726b741d48e1f9442fd25418de4e42c49e3184e8462cd9fe8eabf4cb0"
+        },
+        {
+          "filename": "aport-device-uninstall.bundled.ps1",
+          "sha256": "dc2aa0505c8db363a0c02592fc05a183530c2be259f3468e9e7bdd898a178e06"
+        },
+        {
+          "filename": "aport-device-uninstall.bundled.ps1.sha256",
+          "sha256": "90f7c7ce7d7882162e252dff4e71f569cf91ab90991db93edc93960d03c074ca"
+        },
+        {
+          "filename": "aport-device-uninstall.bundled.ps1.version",
+          "sha256": "1c6b28c726b741d48e1f9442fd25418de4e42c49e3184e8462cd9fe8eabf4cb0"
+        },
+        {
+          "filename": "aport-device-uninstall.bundled.sh",
+          "sha256": "1ea8728ee44a2ae2a40fda2b7712491f6579816b940131c333ad8ceb2a4df866"
+        },
+        {
+          "filename": "aport-device-uninstall.bundled.sh.sha256",
+          "sha256": "378e6cd0cfadb52aaacecec824c25fda61d24e733a611336aae025cffd103d61"
+        },
+        {
+          "filename": "aport-device-uninstall.ps1",
+          "sha256": "ceeaeecf80e3a6bc2813938ee6131271501cd570115a9e634cd2ded3f5899e0d"
+        },
+        {
+          "filename": "aport-device-uninstall.ps1.sha256",
+          "sha256": "50fdeb27e9fb260f2b87373b68adec4c74caadfc16df462918fbb91242b9504e"
+        },
+        {
+          "filename": "aport-device-uninstall.ps1.version",
+          "sha256": "1c6b28c726b741d48e1f9442fd25418de4e42c49e3184e8462cd9fe8eabf4cb0"
+        },
+        {
+          "filename": "enterprise-scripts-manifest.json",
+          "sha256": "271dbe31ae260927395359d5c4b94b84e5d16abc6f8f45cf542bad189346896c"
+        }
+      ],
+      "bundled_variants_pinning_release": [
+        "aport-device-deploy.bundled.ps1",
+        "aport-device-deploy.bundled.sh",
+        "aport-device-enforce.bundled.ps1",
+        "aport-device-enforce.bundled.sh",
+        "aport-device-uninstall.bundled.ps1",
+        "aport-device-uninstall.bundled.sh"
+      ]
+    },
+    "excluded_content_checks": {
+      "handoffs": "absent",
+      "credential_material": "absent",
+      "user_state": "absent",
+      "temporary_artifacts": "absent",
+      "forked_reporter_implementation": "absent"
+    }
+  },
+  "deterministic_validation": {
+    "fixture_server": {
+      "kind": "in-process contract server behind the transport's injectable fetch seam",
+      "origin": "https://fixture.invalid",
+      "network": "no socket bound and no name resolved; a request to any other origin fails the run",
+      "credential_material": "synthetic, generated per run",
+      "requests_outside_fixture_origin": 0
+    },
+    "runtime_under_test": "repository-source",
+    "outcomes": [
+      {
+        "outcome": "install",
+        "evidence": "fixture_response",
+        "fixture_id": "local-v1-accept",
+        "delivered": true,
+        "accepted_reports": 1,
+        "authorization_header_present": true,
+        "reported_state": "connected"
+      },
+      {
+        "outcome": "allow",
+        "evidence": "fixture_response",
+        "fixture_id": "local-v1-accept",
+        "host_disposition": "allowed",
+        "decision_id_present": true,
+        "note": "host_disposition comes from the supplied completion record, not from a pre-action result"
+      },
+      {
+        "outcome": "deny",
+        "evidence": "fixture_response",
+        "fixture_id": "local-v1-accept",
+        "host_disposition": "blocked",
+        "note": "a pre-action DENY alone is never reported as blocked"
+      },
+      {
+        "outcome": "no_handoff",
+        "evidence": "local_only",
+        "fixture_id": null,
+        "reporter_constructed": false,
+        "rejected_with": "TypeError",
+        "requests_sent": 0,
+        "host_disposition": "not_reported",
+        "note": "no request is attempted and no ALLOW/DENY is synthesized without an owner handoff"
+      },
+      {
+        "outcome": "reporting_unavailable",
+        "evidence": "injected_fault",
+        "fixture_id": "local-v1-unavailable",
+        "injected_fault": "server responds 503 to every report",
+        "reported_state": "unresolved",
+        "queued_after_failure": 0,
+        "response_statuses": [
+          503
+        ],
+        "forged_allow_or_deny": false,
+        "note": "the pinned v1 contract has no unsigned adapter_failure/unavailable receipt; the outcome stays unresolved"
+      },
+      {
+        "outcome": "verification_unavailable",
+        "evidence": "injected_fault",
+        "fixture_id": "local-v1-old-server",
+        "injected_fault": "server rejects the pinned schema version with 400",
+        "reported_state": "unresolved",
+        "retried": false,
+        "response_statuses": [
+          400
+        ],
+        "forged_allow_or_deny": false,
+        "note": "a non-retryable rejection is not reported as a policy outcome"
+      },
+      {
+        "outcome": "mode_change",
+        "evidence": "fixture_response",
+        "fixture_id": "local-v1-accept",
+        "modes": [
+          {
+            "requested": "enforce",
+            "delivered": "enforce"
+          },
+          {
+            "requested": "warn",
+            "delivered": "warn"
+          },
+          {
+            "requested": "observe",
+            "delivered": "observe"
+          }
+        ],
+        "all_modes_match": true
+      },
+      {
+        "outcome": "rotation",
+        "evidence": "fixture_response",
+        "fixture_id": "local-v1-accept",
+        "rotated_token_same_installation_accepted": true,
+        "different_installation_refused": true,
+        "different_installation_enqueue_rejected": true,
+        "different_installation_requests_sent": 0
+      },
+      {
+        "outcome": "uninstall",
+        "evidence": "fixture_response",
+        "fixture_id": "local-v1-accept",
+        "lifecycle_state": "removed",
+        "only_report_in_event": true,
+        "rejects_lifecycle_combined_with_other_reports": true
+      },
+      {
+        "outcome": "queue_pressure",
+        "evidence": "injected_fault",
+        "fixture_id": "local-v1-unavailable-then-accept",
+        "injected_fault": "one queued receipt receives 503 before service recovers and the two retained receipts are accepted",
+        "max_queue": 2,
+        "enqueued": 5,
+        "queued_under_pressure": 2,
+        "dropped": 3,
+        "unavailable_responses": 1,
+        "accepted_after_recovery": 2,
+        "retry_preserved_identity": true,
+        "queued_after_delivery": 0,
+        "dropped_still_visible_after_delivery": true,
+        "bounded": true
+      },
+      {
+        "outcome": "rejected_metadata",
+        "evidence": "local_only",
+        "fixture_id": null,
+        "cases": [
+          {
+            "case": "url in report",
+            "rejected": true,
+            "error_message_leaks_input": false
+          },
+          {
+            "case": "unknown disposition",
+            "rejected": true,
+            "error_message_leaks_input": false
+          },
+          {
+            "case": "invented adapter_failure variant",
+            "rejected": true,
+            "error_message_leaks_input": false
+          },
+          {
+            "case": "invented unavailable variant",
+            "rejected": true,
+            "error_message_leaks_input": false
+          }
+        ],
+        "all_rejected": true,
+        "no_input_echoed_in_errors": true
+      },
+      {
+        "outcome": "producer_coverage_no_binding",
+        "evidence": "local_only",
+        "fixture_id": null,
+        "producers": [
+          {
+            "producer": "shell (bin/lib/installation-reporting.sh)",
+            "silent_without_binding": true,
+            "reporting_invocations_without_binding": 0,
+            "reporting_invocations_with_marker": 1,
+            "positive_control_metadata_valid": true,
+            "detail": "no reporting state created"
+          },
+          {
+            "producer": "python (core/installation_reporting.py)",
+            "silent_without_binding": true,
+            "detail": "reporting_state_present() is false with no binding"
+          },
+          {
+            "producer": "node/openclaw shared runtime (cli.js status)",
+            "silent_without_binding": true,
+            "detail": "status reports 'not configured'"
+          },
+          {
+            "producer": "enterprise (enterprise-scripts/aport-device-core.mjs)",
+            "static_delegation_verified": true,
+            "detail": "delegates reporting to the shared CLI and defines no reporter endpoints of its own"
+          }
+        ],
+        "all_silent_without_binding": true,
+        "enterprise_static_delegation_verified": true,
+        "note": "shell producer, Python presence helper and Node status CLI checked without a binding; enterprise delegation inspected statically"
+      }
+    ],
+    "total_fixture_requests": 13,
+    "scenario_invariants": {
+      "asserted": true,
+      "violations": []
+    }
+  },
+  "unresolved_and_deferred": {
+    "unsigned_failure_receipts": {
+      "status": "deferred",
+      "detail": "The pinned v1 report references a server decision ID and has no unsigned adapter_failure or unavailable variant. Unavailable and adapter-failure calls report a heartbeat only and remain unresolved; no ALLOW/DENY is synthesized. Remedy: an Agent Passport owner must release an additive reporting contract for these outcome receipts, then client integration and compatibility tests follow."
+    },
+    "windows_reporting": {
+      "status": "unresolved",
+      "detail": "No verified equivalent ACL ownership checker exists for this candidate, so Windows reporting fails closed as unresolved. Authorization is unaffected."
+    },
+    "hosts_without_completion_signal": {
+      "status": "not_reported",
+      "detail": "Hosts with no trustworthy post-action signal, including the OpenClaw HTTP tool-invocation path, stay not_reported. A pre-action result is never treated as host execution evidence."
+    },
+    "live_deployment_compatibility": {
+      "status": "not_run",
+      "waived_by_operator": false,
+      "reason": "This record contains local fixture evidence only. No production or sandbox reporting call was made, and generating this record does not establish an operator waiver or live compatibility.",
+      "deployment_identifier": null,
+      "unverified_outcomes": [
+        "install",
+        "ALLOW",
+        "DENY",
+        "unavailable",
+        "mode-change",
+        "rotation",
+        "uninstall",
+        "dropped-queue",
+        "no-handoff"
+      ],
+      "detail": "Every outcome above is fixture-verified only. Fixture success is not evidence of compatibility with a deployed Agent Passport backend. Earlier qualification records keep their original unmet claims; this entry records the current task scope, it does not retire them."
+    }
+  },
+  "evidence_sources": {
+    "artifact_inspection": "scripts/validate-release-artifacts.mjs",
+    "deterministic_fixtures": "scripts/validate-release-fixture-matrix.mjs",
+    "schema_and_sanitization": "tests/unit/test-release-verification-record.sh"
+  }
+}
